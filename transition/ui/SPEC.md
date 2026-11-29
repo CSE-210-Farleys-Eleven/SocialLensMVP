@@ -78,7 +78,7 @@ Each scenario has an id (`US-n.m`) and tags saying how it will be proven. The ta
 **US-3 Session lifecycle — Must.** As a signed-in user, I want to sign out and know my data is gone.
 - **US-3.1** When I sign out of an account, then everything shown about it disappears at once, and the app says nothing was deleted from my account. `[S][I][E]`
 - **US-3.2** Given a session expires or is revoked (including in another tab), then that account's data disappears and I'm asked to sign in again. `[S][I]`
-- **US-3.3** Given a read is still running for an account that is then signed out or switched away from, when its result arrives, then it is discarded and never shown. `[S][I]`
+- **US-3.3** Given a read is still running for an account that is then signed out, when its result arrives, then it is discarded and never shown. A read for an account I merely switched away from finishes and is kept under that account, never shown under the active one (US-13.1, US-13.2). `[S][I]`
 
 ### Reading
 
@@ -301,7 +301,7 @@ export type LoadOutcome =
 
 `problems[].detail` is the supplier's own user-safe message, shown as quoted text, like post text. The presenter chooses the headline wording from `code`.
 
-`ui-state` tags each `load` call with the account and a request id, and drops any outcome that no longer matches the workspace (US-3.3, US-4.5).
+`ui-state` tags each `load` call with the account and a request id, and drops any outcome that is not from the account's current read: one replaced by a newer read (US-4.5), one cancelled (US-4.2), or one for an account that was signed out (US-3.3). Results are stored per account, so switching accounts never discards or mislabels a read. Implemented in [`src/ui/state/`](../../src/ui/state/) (T5a): a pure reducer over plain-JSON state, plus a read controller that holds the `AbortController`s.
 
 `PostingFacts`, `EngagementFacts` and `ObservationFacts` are defined in [`src/ui/ports/read-model.ts`](../../src/ui/ports/read-model.ts) (T2), which is the source of truth for every type in this section. Engagement metrics carry `total` and `measuredPosts` only; presenters compute averages. A compile-time check in `ports.test.ts` rejects functions, `Date`, `Map`, `Set` and optional properties in any port type.
 
