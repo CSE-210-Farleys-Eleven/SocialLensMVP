@@ -1,9 +1,72 @@
 /**
- * Test doubles for ui-state (test-only). A fake LoaderPort whose reads the test finishes by hand,
- * so no timers are needed. It honours the LoaderPort contract: aborting the signal resolves the
- * read with `{ kind: 'cancelled' }`.
+ * Test doubles for ui-state (test-only).
+ * - fakeLoader: a LoaderPort whose reads the test finishes by hand, so no timers are needed. It
+ *   honours the LoaderPort contract: aborting the signal resolves the read with `{ kind: 'cancelled' }`.
+ * - fakeSession: a SessionPort whose snapshot the test controls, including changes pushed from
+ *   outside (expiry, sign-out in another tab).
  */
-import type { LoaderPort, LoadOutcome, LoadStep } from '../ports/commands';
+import type { LoaderPort, LoadOutcome, LoadStep, SessionPort, SessionSnapshot } from '../ports/commands';
+import type { Problem } from '../ports/read-model';
+
+export interface FakeSession extends SessionPort {
+  /** Calls made, in order, e.g. ['start', 'signIn:alex.fixture.test', 'switchTo:did:…']. */
+  readonly calls: string[];
+  /** Push a change from outside, as auth would on expiry or revocation. */
+  emit(snapshot: SessionSnapshot): void;
+}
+
+export function signedOut(problems: Problem[] = []): SessionSnapshot {
+  return { status: 'signed-out', accounts: [], activeDid: null, problems };
+}
+
+export function signedIn(accounts: { did: string; handle: string }[], activeDid = accounts[0]?.did ?? null): SessionSnapshot {
+  return { status: 'signed-in', accounts, activeDid, problems: [] };
+}
+
+/**
+ * `initial` is what start() returns. `signInResult` is what signIn() resolves with (null means
+ * "navigating to the provider"). signOut() and switchTo() update the snapshot the way auth does.
+ */
+export function fakeSession(initial: SessionSnapshot, signInResult: Problem | null = null): FakeSession {
+  let snapshot = initial;
+  const listeners = new Set<(s: SessionSnapshot) => void>();
+  const calls: string[] = [];
+  const set = (next: SessionSnapshot) => {
+    snapshot = next;
+    for (const l of [...listeners]) l(next);
+    return next;
+  };
+  return {
+    calls,
+    emit: (next) => void set(next),
+    async start() {
+      calls.push('start');
+      return snapshot;
+    },
+    async signIn(handle) {
+      calls.push(`signIn:${handle}`);
+      return signInResult;
+    },
+    switchTo(did) {
+      calls.push(`switchTo:${did}`);
+      if (!snapshot.accounts.some((a) => a.did === did)) return snapshot;
+      return set({ ...snapshot, activeDid: did, problems: [] });
+    },
+    async signOut(did) {
+      calls.push(`signOut:${did}`);
+      const accounts = snapshot.accounts.filter((a) => a.did !== did);
+      return set(
+        accounts.length === 0
+          ? signedOut()
+          : { ...snapshot, accounts, activeDid: snapshot.activeDid === did ? accounts[0]!.did : snapshot.activeDid, problems: [] },
+      );
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
 
 export interface FakeRead {
   did: string;
