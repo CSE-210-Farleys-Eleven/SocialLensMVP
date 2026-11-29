@@ -50,7 +50,7 @@ These words mean exactly this in UI code, tests and on screen. Translators (§7)
 | **Collection** | One kind of record in a repository (likes, blocks, …). Shown by a friendly name. The technical id (NSID) is secondary detail. |
 | **Count** | A number with its status and reason code. |
 | **Status** | `complete` · `partial` · `unknown` · `not-available`. |
-| **Reason code** | Why something is partial, unknown or not available (`record-cap`, `read-error`, `cancelled`, `not-indexed`, `no-supplier`, `analysis-failed`, `not-checked`). A code, never a sentence. |
+| **Reason code** | Why something is partial, unknown or not available (`record-cap`, `read-error`, `cancelled`, `not-indexed`, `no-supplier`, `analysis-failed`, `not-checked`, `not-read`). A code, never a sentence. |
 | **Observation** | A privacy finding with evidence, source, limitation and action. |
 | **Problem** | A user-safe issue reported by any supplier. |
 | **Port** | An interface the UI owns (§6). |
@@ -246,7 +246,7 @@ The UI defines what it needs in its own words. Suppliers never see these types. 
 export type Status = 'complete' | 'partial' | 'unknown' | 'not-available';
 export type ReasonCode =
   | 'record-cap' | 'read-error' | 'cancelled' | 'not-indexed'
-  | 'no-supplier' | 'analysis-failed' | 'not-checked';
+  | 'no-supplier' | 'analysis-failed' | 'not-checked' | 'not-read';
 export interface Count { value: number | null; status: Status; reason: ReasonCode | null }
 
 export interface ReadModel {
@@ -260,6 +260,8 @@ export interface ReadModel {
     createdAt: string | null;
     pastHandles: { handle: string; firstSeenAt: string }[] | null; // null = unknown
   };
+  collectionTotal: Count;                           // unknown when the repository could not be listed, so
+                                                    // an empty `collections` never reads as an empty repository
   collections: { nsid: string; appId: string; appName: string | null; analysed: boolean | null; count: Count }[];
   // appName / analysed come from the registry (AppInfo); null until it is available, and presenters then show appId.
   posting: PostingFacts | null;                     // null = analytics did not run or failed
@@ -311,7 +313,7 @@ export type LoadOutcome =
 |---|---|---|---|
 | **auth** (PR #23) | `AuthState`, `AuthService` | `sources/auth.ts`: `AuthState` → `SessionSnapshot`, `AuthIssue` → `Problem`. The live `SessionPort` wraps `AuthService`. | No |
 | **registry** (PR #21) | `AccountsRegistryOutput`: apps per repo, display names, `AdapterRequest` | `sources/registry.ts`: app grouping and names for `collections[]` | No (changes requested) |
-| **adapters** | `AdapterResult`: identity, coverage per collection, issues | `sources/adapters.ts`: `fromAdapterResult(result, apps: AppInfo[] \| null)` → `subject`, `collections[].count`, `problems`, `readAt`, `origin`, `contacted`. `AppInfo` is a UI type the registry translator produces, so the two translators stay independent | **Yes** |
+| **adapters** | `AdapterResult`: identity, coverage per collection, issues | `sources/adapters.ts`: `fromAdapterResult(result, { expectedDid, apps, endpoints })` → `{ kind: 'facts', facts }` (`subject`, `collectionTotal`, `collections`, `problems`, `readAt`, `origin`, `contacted`) or `{ kind: 'unusable', problem }`. It refuses a result about any account other than `expectedDid` (self-only). `AppInfo` is a UI type the registry translator produces, so the two translators stay independent; `endpoints` come from the shell's adapter configuration, for "servers contacted" | **Yes** |
 | **normalize** (PR #19) | `NormalizeResult` | **None.** Intermediate: the loader passes it to analytics, and the UI never sees it. | No (approved) |
 | **analytics** (PR #20) | `AnalyticsResult`, `analyzeInWorker` | `sources/analytics.ts`: `posting`, `engagement` | No |
 | **privacy observations** | — | none until a supplier exists | No module |
