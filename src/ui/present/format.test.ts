@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { formatMetricValue, statusTextFor } from './format';
+import { formatMetricValue, formatUtcDateTime, statusTextFor } from './format';
+
+// Ported from the retired present/identity.test.ts (T16).
+describe('formatUtcDateTime', () => {
+  it('US-11.3 prints minutes in UTC with the zone named', () => {
+    expect(formatUtcDateTime('2026-11-10T20:30:59.000Z')).toBe('2026-11-10 20:30 UTC');
+    expect(formatUtcDateTime('2026-11-10T22:30:00+02:00')).toBe('2026-11-10 20:30 UTC');
+  });
+  it('prints Unknown for null or unparseable input', () => {
+    expect(formatUtcDateTime(null)).toBe('Unknown');
+    expect(formatUtcDateTime('yesterday')).toBe('Unknown');
+  });
+});
 
 describe('formatMetricValue', () => {
   it.each([

@@ -18,9 +18,28 @@ describe("What's public: identity card (US-6.1)", () => {
     expect(fact(v, 'Account ID')).toMatchObject({ code: 'did:plc:fixturecomplete00000000001' });
     expect(fact(v, 'Hosting server')).toMatchObject({ value: 'pds.fixture.test', href: 'https://pds.fixture.test' });
     expect(fact(v, 'Account created').value).toBe('2024-02-01 09:00 UTC');
-    expect(fact(v, 'Past handles').value).toBe(
-      'old-complete.fixture.test (from 2024-02-01 09:00 UTC); complete.fixture.test (from 2025-03-15 12:00 UTC)',
-    );
+    // Past handles exclude the current one (rule ported from the retired identity card, T16).
+    expect(fact(v, 'Past handles').value).toBe('old-complete.fixture.test (from 2024-02-01 09:00 UTC)');
+  });
+
+  it('US-6.1 a history with only the current handle shows "None" past handles', () => {
+    const [read] = sample('empty'); // its only history entry is the current handle
+    expect(fact(presentPrivacy([read!]).accounts[0]!, 'Past handles').value).toBe('None');
+  });
+
+  it('US-6.1 no handle found: says so instead of a blank, with no handle note', () => {
+    const read: ReadModel = { ...sample('complete')[0]!, subject: { ...sample('complete')[0]!.subject, handle: null, handleCheck: 'not-checked' } };
+    const v = presentPrivacy([read]).accounts[0]!;
+    expect(fact(v, 'Handle')).toMatchObject({ value: 'No handle found', note: null });
+    expect(v.heading).toBe('Account without a handle');
+  });
+
+  it('US-11.2 a hostile handle is plain text and never a link', () => {
+    const hostile = '<img src=x onerror=alert(1)>';
+    const read: ReadModel = { ...sample('complete')[0]!, subject: { ...sample('complete')[0]!.subject, handle: hostile } };
+    const v = presentPrivacy([read]).accounts[0]!;
+    expect(fact(v, 'Handle')).toMatchObject({ value: hostile, href: null });
+    expect(v.heading).toBe(hostile);
   });
 
   it('US-6.1 a missing piece reads "Unknown", never blank, and an unchecked handle says so', () => {

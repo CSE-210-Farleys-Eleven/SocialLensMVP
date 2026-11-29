@@ -90,18 +90,16 @@ function fact(label: string, value: string, extra: Partial<Omit<FactView, 'label
 
 function identityFacts(read: ReadModel): FactView[] {
   const s = read.subject;
+  // "Past" excludes the current handle: an account that never changed handle has none.
+  const past = s.pastHandles?.filter((h) => h.handle !== s.handle) ?? null;
   return [
-    fact('Handle', s.handle ?? UNKNOWN_TEXT, { note: s.handle === null ? null : HANDLE_CHECK_NOTES[s.handleCheck] }),
+    fact('Handle', s.handle ?? 'No handle found', { note: s.handle === null ? null : HANDLE_CHECK_NOTES[s.handleCheck] }),
     fact('Account ID', 'Your permanent ID. It stays the same when your handle changes.', { code: read.did }),
     hostingServer(s.pdsOrigin),
     fact('Account created', formatUtcDateTime(s.createdAt)),
     fact(
       'Past handles',
-      s.pastHandles === null
-        ? UNKNOWN_TEXT
-        : s.pastHandles.length === 0
-          ? 'None'
-          : s.pastHandles.map((h) => `${h.handle} (from ${formatUtcDateTime(h.firstSeenAt)})`).join('; '),
+      past === null ? UNKNOWN_TEXT : past.length === 0 ? 'None' : past.map((h) => `${h.handle} (from ${formatUtcDateTime(h.firstSeenAt)})`).join('; '),
     ),
   ];
 }

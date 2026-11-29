@@ -5,8 +5,9 @@
  * Reads only the ReadModel and shared helpers, never another page's presenter (spec §5.2 rule 1).
  * The blocks highlight comes from derive/blocks.ts, the same source as What's public (US-5.2).
  */
-import type { CollectionFacts, Count, ReadModel } from '../ports/read-model';
+import type { Count, ReadModel } from '../ports/read-model';
 import { blockCount, BLOCKS_WORDS, hasPublicBlocks, hasRecords } from './derive/blocks';
+import { attemptedCollections, coverageSentence, LIST_UNREAD } from './derive/coverage';
 import { missingPostingReason } from './derive/posting';
 import { formatCount, formatUtcDateTime } from './format';
 import type { PageLink, SectionHelp } from './view';
@@ -59,7 +60,6 @@ export interface OverviewViewModel {
 
 const MAX_TOP = 3;
 const MAX_HIGHLIGHTS = 3;
-const LIST_UNREAD = 'The list of your records could not be read. Try "Read again" on the Accounts page.';
 
 const RECORDS_HELP: SectionHelp = {
   whatThisShows: 'How many public records your account has, and the largest kinds.',
@@ -96,14 +96,12 @@ function accountView(read: ReadModel): OverviewAccountView {
     records: recordsView(read),
     posting: postingView(read),
     highlights: highlightsView(read),
-    coverage: { text: coverageText(read), link: { page: 'accounts', label: 'See what was read' } },
+    coverage: { text: coverageSentence(read), link: { page: 'accounts', label: 'See what was read' } },
   };
 }
 
 // ---------------------------------------------------------------------------
 
-/** Collections SocialLens tried to read (not the ones it deliberately skips). */
-const attempted = (read: ReadModel): CollectionFacts[] => read.collections.filter((c) => c.count.reason !== 'not-read');
 
 function recordsView(read: ReadModel): OverviewRecordsView {
   const link: PageLink = { page: 'privacy', label: 'See what’s public' };
@@ -111,7 +109,7 @@ function recordsView(read: ReadModel): OverviewRecordsView {
     return { help: RECORDS_HELP, totalText: 'Unknown', statusText: 'Unknown', reasonText: LIST_UNREAD, top: [], link };
   }
 
-  const counted = attempted(read);
+  const counted = attemptedCollections(read);
   const total = counted.reduce((n, c) => n + (c.count.value ?? 0), 0);
   const allComplete = counted.every((c) => c.count.status === 'complete') && read.collectionTotal.status === 'complete';
   const noun = (n: number) => `public record${n === 1 ? '' : 's'}`;
@@ -209,13 +207,4 @@ function highlightsView(read: ReadModel): OverviewHighlightsView {
       : 'No likes, follows or blocks were found in what was read.',
     link,
   };
-}
-
-function coverageText(read: ReadModel): string {
-  if (read.collectionTotal.value === null) return LIST_UNREAD;
-  const tried = attempted(read);
-  const complete = tried.filter((c) => c.count.status === 'complete').length;
-  if (tried.length === 0) return 'There were no records to read.';
-  if (complete === tried.length) return `All ${tried.length} kind${tried.length === 1 ? '' : 's'} of records were read completely.`;
-  return `${complete} of ${tried.length} kinds of records were read completely.`;
 }
