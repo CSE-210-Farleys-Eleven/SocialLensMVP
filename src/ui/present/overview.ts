@@ -7,6 +7,7 @@
  */
 import type { CollectionFacts, Count, ReadModel } from '../ports/read-model';
 import { blockCount, BLOCKS_WORDS, hasPublicBlocks, hasRecords } from './derive/blocks';
+import { missingPostingReason } from './derive/posting';
 import { formatCount, formatUtcDateTime } from './format';
 import type { PageLink, SectionHelp } from './view';
 import { collectionWords, countNoun, countWords, HANDLE_CHECK_NOTES, reasonWords, UNKNOWN_APP_NAME } from './words';
@@ -147,14 +148,13 @@ function recordsView(read: ReadModel): OverviewRecordsView {
 function postingView(read: ReadModel): OverviewPostingView {
   const p = read.posting;
   if (p === null) {
-    const failed = read.problems.some((x) => x.code === 'analysis-failed');
     return {
       help: POSTING_HELP,
       available: false,
       headline: 'Not available',
       statusText: 'Not available',
       breakdown: null,
-      reasonText: reasonWords(failed ? 'analysis-failed' : 'no-supplier', null),
+      reasonText: reasonWords(missingPostingReason(read), null),
     };
   }
 

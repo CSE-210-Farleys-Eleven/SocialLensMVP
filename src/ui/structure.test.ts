@@ -23,7 +23,6 @@ const SPEC = resolve(UI, '../../transition/ui/SPEC.md');
 /** Old-contract files that still import other modules' types. All are deleted in T17. */
 const LEGACY_SUPPLIER_IMPORTS = new Set([
   'contract.ts',
-  'present/activity.test.ts',
   'present/identity.test.ts',
   'present/identity.ts',
   'present/metric.ts',
@@ -38,8 +37,6 @@ const LEGACY_SUPPLIER_IMPORTS = new Set([
 const PENDING_LAYER_TESTS: Record<string, string> = {
   'US-2.3:T': 'T23 auth wrapper (local input type, before auth merges)',
   'US-2.3:P': 'T10a words for the Start screen',
-  'US-7.1:P': 'T14a Activity presenter',
-  'US-7.2:P': 'T14a Activity presenter',
   'US-8.1:T': 'T24 analytics wrapper (local input type, before analytics merges)',
   'US-8.1:P': 'T15 Engagement presenter',
   'US-8.2:P': 'T15 Engagement presenter',
