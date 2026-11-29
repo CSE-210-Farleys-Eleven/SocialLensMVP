@@ -36,16 +36,16 @@ const LEGACY_SUPPLIER_IMPORTS = new Set([
 
 /** "US-n.m:LAYER" → the task that will add the test. */
 const PENDING_LAYER_TESTS: Record<string, string> = {
-  'US-2.3:T': 'T23 auth translator (slice 4)',
+  'US-2.3:T': 'T23 auth wrapper (local input type, before auth merges)',
   'US-2.3:P': 'T10a words for the Start screen',
   'US-7.1:P': 'T14a Activity presenter',
   'US-7.2:P': 'T14a Activity presenter',
-  'US-8.1:T': 'T24 analytics translator (slice 4)',
+  'US-8.1:T': 'T24 analytics wrapper (local input type, before analytics merges)',
   'US-8.1:P': 'T15 Engagement presenter',
   'US-8.2:P': 'T15 Engagement presenter',
   'US-9.1:P': 'T16 Accounts presenter',
-  'US-6.5:P': 'unscheduled: needs a privacy-module owner (G-4), Should',
-  'US-13.4:P': 'T28 combined scope, Should',
+  'US-6.5:P': 'Later (cut 2026-11-28): needs a privacy-module owner (G-4)',
+  'US-13.4:P': 'Later (cut 2026-11-28): combined scope',
 };
 
 const LAYER_DIRS = { T: 'sources', P: 'present', S: 'state' } as const;
