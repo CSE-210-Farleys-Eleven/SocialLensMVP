@@ -342,7 +342,7 @@ The live loader runs, per account: `registry.loadAccounts(session)` → `adapter
 | G-3 | OAuth client metadata for a non-loopback demo URL | auth | US-2 | Demo on `http://127.0.0.1:<port>` (loopback client), unless it must be hosted |
 | G-4 | Per-record dates and observations for likes, follows, blocks and lists | nobody | US-6.5 | Must-level US-6 uses coverage counts only. Dated observations need a privacy module (owner to be decided) |
 | G-5 | Hours, weekdays, streaks, top posts | analytics | US-7.3, US-8.3 | Ask analytics; otherwise drop |
-| G-6 | Timeline gap rule (complete and no undated posts → 0) | ui | US-7.1 | Fix in `present/activity.ts` (from the PR #20 contract update) |
+| G-6 | Timeline gap rule (complete and no undated posts → 0) | ui | US-7.1 | **Fixed in T14a** (`present/activity.ts`): a missing day is 0 only after a complete read with every post dated; otherwise unknown |
 | G-7 | Cross-account statistics beyond sums | analytics | US-13.4 and later | The UI combines additive facts only; anything new goes to analytics |
 
 ---
