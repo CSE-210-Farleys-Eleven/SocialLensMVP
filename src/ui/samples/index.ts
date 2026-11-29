@@ -10,6 +10,10 @@ import type { TemporaryAccountsOutput } from '../temporary/accounts-pr21';
 import type { TemporaryAuthState } from '../temporary/auth-session';
 import type { TemporaryCitation } from '../temporary/privacy-observations';
 
+// New demo data as ReadModels (spec T3). The UiInputs samples below are retired in T17.
+export { SAMPLE_READS } from './read-models';
+export type { SampleReadId, SampleReads } from './read-models';
+
 export type SampleId = 'complete' | 'partial' | 'empty';
 
 export interface SampleScenario {
