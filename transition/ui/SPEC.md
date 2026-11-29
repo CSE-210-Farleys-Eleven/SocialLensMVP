@@ -334,6 +334,14 @@ The live loader runs, per account: `registry.loadAccounts(session)` → `adapter
 - **Running code** (auth's service, analytics' `analyze`) reaches the UI only through functions injected at the composition root, behind the loader and session ports. The real functions are wired in as each supplier merges.
 - **Until a supplier is wired in,** its part of the read model is `null` (`no-supplier`), and pages say so honestly. The demo implementations fill every port.
 
+**Wrapper status (2026-11-28, T23/T24):**
+- **adapters:** on `main`; `sources/adapters.ts` imports its contract types.
+- **auth** (`sources/auth.ts`): `snapshotFromAuth`, plus `createSessionPort(service)`, which wraps the running service and never rejects. Written from PR #23 @ `0dc1ab9`.
+- **registry** (`sources/registry.ts`): `appsFromRegistry(output, did)`, which gives unknown apps (`null`) when the repository was not listed, and self-only. Written from PR #21 @ `cb667aa`.
+- **analytics** (`sources/analytics.ts`): `fromAnalytics(result)`, which keeps totals and denominators only. Written from PR #20 @ `a49eda8`.
+- **Shared:** `sources/reasons.ts` maps coverage reasons the same way for every translator.
+- **On merge:** each of the last three swaps its local input type for one `import type` line, and its real function is wired into the composition root.
+
 ### Gaps to raise with other modules
 
 | # | Gap | Who | Needed by | Proposal |
