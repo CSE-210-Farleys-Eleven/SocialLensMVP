@@ -83,7 +83,10 @@ function example(): ReadModel {
     problems: [
       { severity: 'warning', code: 'record-cap', where: 'app.bsky.feed.like', detail: 'Stopped after 1000 records.', retryable: false },
     ],
-    contacted: ['https://pds.fixture.test', 'https://plc.directory'],
+    contacted: [
+      { role: 'hosting-server', origin: 'https://pds.fixture.test' },
+      { role: 'account-directory', origin: 'https://plc.directory' },
+    ],
   };
 }
 

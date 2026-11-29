@@ -23,7 +23,6 @@ export interface SampleReads {
 }
 
 const PDS = 'https://pds.fixture.test';
-const CONTACTED = [PDS, 'https://plc.fixture.test', 'https://appview.fixture.test'];
 const DAY_MS = 86_400_000;
 
 const complete = (value: number): Count => ({ value, status: 'complete', reason: null });
@@ -108,7 +107,7 @@ const completeRead: ReadModel = {
   }),
   observations: null,
   problems: [],
-  contacted: CONTACTED,
+  contacted: [], // demo data contacts no server, like the translator's output for a fixtures read
 };
 
 // ---------------------------------------------------------------------------
@@ -182,7 +181,7 @@ const partialRead: ReadModel = {
       retryable: true,
     },
   ],
-  contacted: CONTACTED,
+  contacted: [], // demo data contacts no server, like the translator's output for a fixtures read
 };
 
 // ---------------------------------------------------------------------------
@@ -214,7 +213,7 @@ const emptyRead: ReadModel = {
   engagement: engagementOf(0, { likes: zeroMetric, reposts: zeroMetric, replies: zeroMetric, quotes: zeroMetric }),
   observations: null,
   problems: [],
-  contacted: CONTACTED,
+  contacted: [], // demo data contacts no server, like the translator's output for a fixtures read
 };
 
 // ---------------------------------------------------------------------------
@@ -251,7 +250,7 @@ const personalRead: ReadModel = {
   }),
   observations: null,
   problems: [],
-  contacted: CONTACTED,
+  contacted: [], // demo data contacts no server, like the translator's output for a fixtures read
 };
 
 const workRead: ReadModel = {
@@ -279,7 +278,7 @@ const workRead: ReadModel = {
   problems: [
     { severity: 'error', code: 'analysis-failed', where: null, detail: 'The calculation did not finish.', retryable: true },
   ],
-  contacted: ['https://pds-two.fixture.test', 'https://plc.fixture.test', 'https://appview.fixture.test'],
+  contacted: [],
 };
 
 export const SAMPLE_READS: readonly SampleReads[] = [

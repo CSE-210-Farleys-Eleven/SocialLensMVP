@@ -7,7 +7,7 @@
  * Never throws; a result that cannot be used is returned as data.
  */
 import type { AdapterIssue, AdapterResult, CoverageEntry, IdentityItem } from '../../adapters/contract';
-import type { AppInfo, CollectionFacts, Count, Problem, ReadModel, ReasonCode, SubjectFacts } from '../ports/read-model';
+import type { AppInfo, CollectionFacts, Count, Problem, ReadModel, ReasonCode, ServerRole, SubjectFacts } from '../ports/read-model';
 
 /** The part of a ReadModel the adapters supply. Posting, engagement and observations come from other translators. */
 export type AdapterFacts = Pick<
@@ -162,15 +162,18 @@ function contactedOf(
   identity: IdentityItem | undefined,
   pdsOrigin: string | null,
   endpoints: AdapterTranslationOptions['endpoints'],
-): string[] {
-  const out: string[] = [];
+): ReadModel['contacted'] {
+  const out: ReadModel['contacted'] = [];
+  const add = (role: ServerRole, origin: string) => {
+    if (!out.some((s) => s.origin === origin)) out.push({ role, origin });
+  };
   if (result.adapters.includes('atproto')) {
-    if (pdsOrigin?.startsWith('https://')) out.push(pdsOrigin);
+    if (pdsOrigin?.startsWith('https://')) add('hosting-server', pdsOrigin);
     const isPlc = identity ? identity.didMethod === 'plc' : did.startsWith('did:plc:');
-    if (isPlc) out.push(endpoints.plcDirectory);
+    if (isPlc) add('account-directory', endpoints.plcDirectory);
   }
-  if (result.adapters.includes('bluesky')) out.push(endpoints.appView);
-  return [...new Set(out)];
+  if (result.adapters.includes('bluesky')) add('public-index', endpoints.appView);
+  return out;
 }
 
 function toProblem(issue: AdapterIssue): Problem {

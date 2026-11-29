@@ -113,6 +113,9 @@ export interface ObservationFacts {
   sampleUris: string[];
 }
 
+/** What a contacted server is: the account's own hosting server, the public account directory, or the public Bluesky index. */
+export type ServerRole = 'hosting-server' | 'account-directory' | 'public-index';
+
 /** Everything the screens can show for one read of one account. */
 export interface ReadModel {
   did: string;
@@ -133,6 +136,6 @@ export interface ReadModel {
   /** null = no supplier yet (Gap G-4). */
   observations: ObservationFacts[] | null;
   problems: Problem[];
-  /** Origins this read contacted, for "servers contacted" (US-9.1). */
-  contacted: string[];
+  /** Servers this read contacted, with what each one is, for "servers contacted" (US-9.1). Empty for demo data. */
+  contacted: { role: ServerRole; origin: string }[];
 }

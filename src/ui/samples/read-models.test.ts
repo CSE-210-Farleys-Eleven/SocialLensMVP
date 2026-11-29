@@ -44,7 +44,7 @@ describe('sample reads (demo ReadModels)', () => {
       expect(read.origin).toBe('demo');
       const handles = [read.subject.handle, ...(read.subject.pastHandles ?? []).map((h) => h.handle)];
       for (const h of handles) expect(h ?? 'x.fixture.test').toMatch(/\.fixture\.test$/);
-      for (const origin of read.contacted) expect(new URL(origin).hostname).toMatch(/fixture\.test$/);
+      expect(read.contacted).toEqual([]); // demo data contacts no server (as the translator reports for fixtures)
     }
   });
 

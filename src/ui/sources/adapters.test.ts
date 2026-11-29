@@ -217,18 +217,29 @@ describe('fromAdapterResult: problems, origin and servers contacted (US-9.1)', (
   });
 
   it('US-9.1 lists the servers a live read contacted: the PDS, the PLC directory (did:plc) and the public index', () => {
-    expect(facts(result()).contacted).toEqual(['https://pds.fixture.test', 'https://plc.fixture.test', 'https://appview.fixture.test']);
+    expect(facts(result()).contacted).toEqual([
+      { role: 'hosting-server', origin: 'https://pds.fixture.test' },
+      { role: 'account-directory', origin: 'https://plc.fixture.test' },
+      { role: 'public-index', origin: 'https://appview.fixture.test' },
+    ]);
   });
 
   it('US-9.1 a did:web account contacts no PLC directory; no public index without the bluesky adapter', () => {
     const r = result({ items: [identity({ didMethod: 'web' })], adapters: ['atproto'] });
-    expect(facts(r).contacted).toEqual(['https://pds.fixture.test']);
+    expect(facts(r).contacted).toEqual([{ role: 'hosting-server', origin: 'https://pds.fixture.test' }]);
   });
 
   it('US-10.2 a fixtures read is demo data and contacted no server', () => {
     const r = result({ adapters: ['fixtures'], items: [identity({ source: 'fixtures' })], coverage: [cov('app.bsky.feed.post', 60, true, undefined, 'fixtures')] });
     const f = facts(r);
     expect([f.origin, f.contacted]).toEqual(['demo', []]);
+  });
+
+  it('US-10.1 a single fixtures source anywhere makes the read demo, so synthetic data is never shown as real', () => {
+    // Ported from the retired dashboardMode test (T16).
+    expect(facts(result({ coverage: [cov('app.bsky.feed.post', 60), cov('app.bsky.feed.like', 1, true, undefined, 'fixtures')] })).origin).toBe('demo');
+    expect(facts(result({ items: [identity({ source: 'fixtures' })] })).origin).toBe('demo');
+    expect(facts(result()).origin).toBe('live');
   });
 
   it('a live read is origin live, with readAt taken from the read time', () => {
