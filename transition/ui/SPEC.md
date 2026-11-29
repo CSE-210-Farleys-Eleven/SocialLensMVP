@@ -268,7 +268,8 @@ export interface ReadModel {
   engagement: EngagementFacts | null;               // totals + denominators, no averages
   observations: ObservationFacts[] | null;          // null = no supplier yet (Gap G-4)
   problems: Problem[];
-  contacted: string[];                              // origins this read contacted
+  contacted: { role: 'hosting-server' | 'account-directory' | 'public-index'; origin: string }[];
+                                                    // servers this read contacted, by what they are; empty for demo data
 }
 export interface Problem { severity: 'error' | 'warning' | 'info'; code: string; where: string | null; detail: string; retryable: boolean }
 export interface AppInfo { appId: string; appName: string; analysed: boolean; collections: string[] } // from the registry translator
