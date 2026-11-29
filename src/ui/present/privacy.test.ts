@@ -63,8 +63,13 @@ describe("What's public: records anyone can list (US-6.2, US-6.4)", () => {
     expect(unknown.valueText).not.toMatch(/\d/);
   });
 
-  it('US-14.4 a count that could not be read says what to do next', () => {
-    expect(row(one('partial'), 'app.bsky.feed.repost').reasonText).toBe('This could not be read. Try "Read again" on the Accounts page.');
+  it('US-4.4 US-14.4 a collection that failed is labelled unknown with what to do next, and the rest still show', () => {
+    const v = one('partial');
+    expect(row(v, 'app.bsky.feed.repost')).toMatchObject({
+      valueText: 'Unknown',
+      reasonText: 'This could not be read. Try "Read again" on the Accounts page.',
+    });
+    expect(row(v, 'app.bsky.graph.follow')).toMatchObject({ valueText: '431', statusText: '' });
   });
 
   it('groups rows by app, Bluesky first, in a stable order', () => {
