@@ -26,6 +26,17 @@ export interface FactView {
   note: string | null;
 }
 
+/**
+ * A page a view model can link to. The same ids as ui-state's PageId; kept here so ui-present does
+ * not depend on ui-state, and checked equal at compile time in overview.test.ts.
+ */
+export type PageLinkTarget = 'overview' | 'privacy' | 'activity' | 'engagement' | 'accounts';
+
+export interface PageLink {
+  page: PageLinkTarget;
+  label: string;
+}
+
 /** A count in words, with its honesty label (US-11.1). */
 export interface CountView {
   /** "840", "At least 1,000", "None", "Unknown", "Not read". Never "0" for an unknown. */
