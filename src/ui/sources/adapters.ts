@@ -7,7 +7,8 @@
  * Never throws; a result that cannot be used is returned as data.
  */
 import type { AdapterIssue, AdapterResult, CoverageEntry, IdentityItem } from '../../adapters/contract';
-import type { AppInfo, CollectionFacts, Count, Problem, ReadModel, ReasonCode, ServerRole, SubjectFacts } from '../ports/read-model';
+import type { AppInfo, CollectionFacts, Count, Problem, ReadModel, ServerRole, SubjectFacts } from '../ports/read-model';
+import { reasonFromCoverage } from './reasons';
 
 /** The part of a ReadModel the adapters supply. Posting, engagement and observations come from other translators. */
 export type AdapterFacts = Pick<
@@ -31,12 +32,6 @@ const NSID = /^[a-zA-Z][a-zA-Z0-9-]*(\.[a-zA-Z0-9-]+){2,}$/;
 /** The adapters' label for "listing the repository's collections". */
 const REPO_LISTING = '(all)';
 
-const REASONS: Record<NonNullable<CoverageEntry['reason']>, ReasonCode> = {
-  'record-cap': 'record-cap',
-  error: 'read-error',
-  aborted: 'cancelled',
-  'not-indexed': 'not-indexed',
-};
 
 const RANK: Record<Count['status'], number> = { unknown: 0, 'not-available': 0, partial: 1, complete: 2 };
 
@@ -106,7 +101,7 @@ function originOrText(url: string | null): string | null {
 
 function countOf(entry: CoverageEntry): Count {
   if (entry.complete) return { value: entry.fetched, status: 'complete', reason: null };
-  const reason = entry.reason ? REASONS[entry.reason] : 'read-error';
+  const reason = reasonFromCoverage(entry.reason);
   return entry.fetched > 0 ? { value: entry.fetched, status: 'partial', reason } : { value: null, status: 'unknown', reason };
 }
 
@@ -152,7 +147,7 @@ function collectionsOf(coverage: readonly CoverageEntry[], apps: AppInfo[] | nul
 
 function collectionTotalOf(coverage: readonly CoverageEntry[], known: number): Count {
   const listing = coverage.find((c) => c.collection === REPO_LISTING && !c.complete);
-  if (listing) return { value: null, status: 'unknown', reason: listing.reason ? REASONS[listing.reason] : 'read-error' };
+  if (listing) return { value: null, status: 'unknown', reason: reasonFromCoverage(listing.reason) };
   return { value: known, status: 'complete', reason: null };
 }
 
