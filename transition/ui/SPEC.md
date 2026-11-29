@@ -96,12 +96,12 @@ Each scenario has an id (`US-n.m`) and tags saying how it will be proven. The ta
 - **US-5.2** Given I have at least one block record, then the Overview shows the blocks highlight with the same count and wording as What's public. `[P]`
 - **US-5.3** Given analysis failed but records were read, then the public-records part still shows, and the posting part says it isn't available because analysis failed. `[P][C]`
 
-**US-6 What's public about me — Must (6.5 Should).** As a user, I want to see what anyone can learn from my public repository.
+**US-6 What's public about me — Must (6.5 Later).** As a user, I want to see what anyone can learn from my public repository.
 - **US-6.1** An identity card: handle and whether it's confirmed, account id (DID), hosting server, creation date, past handles. A missing piece reads "Unknown", never blank. `[T][P]`
 - **US-6.2** Record counts per collection, grouped by app. Each row has a friendly name first and the technical id second, a count with its status ("At least N" when the read hit its limit), and one line on what anyone can see from it. `[T][P][C]`
 - **US-6.3** Given block records exist, then a card says blocks are public, how many there are, and what I can do. `[P][C]`
 - **US-6.4** Collections from apps SocialLens doesn't analyse are listed by name as "present, not analysed". `[T][P]`
-- **US-6.5 (Should)** Each observation shows evidence (count, earliest and latest date), an official source link, a limitation and an action. This needs per-record dates (Gap G-4). `[P][C]`
+- **US-6.5 (Later, cut 2026-11-28)** Each observation shows evidence (count, earliest and latest date), an official source link, a limitation and an action. This needs per-record dates (Gap G-4). `[P][C]`
 - **US-6.6** No score, grade or "risk level" appears anywhere. `[P][C]`
 
 **US-7 Activity — Must.** As a user, I want to see when I posted.
@@ -134,11 +134,11 @@ Each scenario has an id (`US-n.m`) and tags saying how it will be proven. The ta
 - **US-12.2** Focus moves to the page heading when the page changes. `[C]`
 - **US-12.3** Every chart has a table with the same data. `[C]`
 
-**US-13 Several accounts — Must for the design and the switcher; Should for the combined view.**
+**US-13 Several accounts — Must for the design and the switcher; Later for the combined view.**
 - **US-13.1** Given I signed into two accounts, then I can switch between them. Each account is read independently, and one failing doesn't affect the other. `[S][I]`
 - **US-13.2** Switching never shows one account's data under another account's name. `[S][C]`
 - **US-13.3** Every page renders correctly with one and with two accounts in scope. `[P][C]`
-- **US-13.4 (Should)** An "All accounts" scope follows the combining rules (§5.3). Identity cards stay one per account, the read-time range is shown, and a note explains that interactions between my own accounts are included. `[P][C]`
+- **US-13.4 (Later, cut 2026-11-28)** An "All accounts" scope follows the combining rules (§5.3). Identity cards stay one per account, the read-time range is shown, and a note explains that interactions between my own accounts are included. `[P][C]`
 
 **US-14 First-time user — Must.** As someone who knows nothing about Bluesky internals, I can use every part of SocialLens without help.
 - **US-14.1** Start explains the app in three steps (sign in → we read your public data → you see what's public) and offers the demo as the no-risk option. `[C][A]`
@@ -326,7 +326,12 @@ The session, demo mode, scope and page (T5b) live in the same state:
 
 The live loader runs, per account: `registry.loadAccounts(session)` → `adapters.collect(request, { context: { signal } })` → `normalize` → `analyzeInWorker` → translators → `ReadModel`. A supplier that hasn't run gives `null` (or `reason: 'no-supplier'`), and the pages say "Not available".
 
-**Translators only work with types that exist on `main`** (an `import type` from an unmerged module doesn't compile). This decides the slice order (§12).
+**Each translator is a wrapper around one supplier, so the UI never waits on, merges or reshapes another module.**
+- **Before the supplier is on `main`,** the wrapper declares a small local input type listing only the fields the UI reads. It is written from the supplier's open PR, and kept in the wrapper's own file.
+- **When the supplier changes its PR,** only that file changes.
+- **When the supplier merges,** the local type is replaced by one `import type` line from its `contract.ts`, and TypeScript shows any mismatch in that same file.
+- **Running code** (auth's service, analytics' `analyze`) reaches the UI only through functions injected at the composition root, behind the loader and session ports. The real functions are wired in as each supplier merges.
+- **Until a supplier is wired in,** its part of the read model is `null` (`no-supplier`), and pages say so honestly. The demo implementations fill every port.
 
 ### Gaps to raise with other modules
 
@@ -507,28 +512,37 @@ Five tasks on the demo, for example:
 
 ---
 
-## 12. Delivery: one mergeable PR per slice
+## 12. Delivery: small mergeable PRs
 
-Each slice is its **own PR** that runs end to end, so the reviewer can try it, and it merges when green. The repo squash-merges, so each PR becomes one commit on `main`. Inside a PR, commits follow: tests for the scenarios → code → evidence. Restructuring stays in separate commits. Slices are ordered by what is **already on `main`**.
+Each PR runs end to end, so a reviewer can try it, and merges when green. The repo squash-merges, so each PR becomes one commit on `main`. Inside a PR, commits follow: tests for the scenarios → code → evidence. Restructuring stays in separate commits. Work is ordered by what is **already on `main`**. Re-cut on 2026-11-28 for one person (Q6): 3 main PRs instead of 5, plus one small PR per supplier.
 
-| Slice | PR | Content | Depends on |
+| PR | Slices | Content | Depends on |
 |---|---|---|---|
-| **0. Restructure** | PR #22 (first commits) | Move the reused core into `present/` and `ports/`; existing tests pass unchanged; no behaviour change | — |
-| **1. Demo end to end** | PR #22 | Ports, adapters translator, workspace state, Start, Frame, Overview and What's public (counts) on demo samples (including two accounts), tokens v0, first `[E]` and `[A]` checks | `web/` approved (Q1, Q2) |
-| **2. Remaining pages on demo** | new PR | Activity, Engagement, Accounts against samples; G-6 fix | slice 1 |
-| **3. Design and first-time use** | new PR | `DESIGN.md`, tokens applied, help texts (US-14), critique pass, usability proxy `[A]` and first `[H]` round | slice 2 |
-| **4. Live** | new PR | Auth, registry and analytics translators; live loader and session; `[I]` tests; live walkthrough `[H]` | PRs #19, #20, #21, #23 **merged** |
-| **5. Several accounts and polish** | new PR | Switcher against live auth, (Should) combined scope, US-12 polish, final usability round | slice 4 |
+| **#22** | 0–1 | Restructure; ports, adapters translator, workspace state; the presenters and wrappers that need no `web/` (all five pages, auth/registry/analytics wrappers on local input types); then `web/`, Start, Frame, Overview and What's public on demo samples; one `[E]` walkthrough and `[A]` checks | `web/` approved (Q1, Q2) for the React part only |
+| **B** | 2–3 | Activity, Engagement and Accounts pages; old contract retired (with the README rewrite); a short `DESIGN.md` from the `pdsls` references, design tokens, help texts (US-14), one critique pass, usability check | #22 |
+| **C** | 4–5 | Live sign-in and read through auth + adapters (the minimum live demo); account switcher against live auth; US-12 polish | auth merged (PR #23) |
+| **one per supplier** | 4 | Swap the wrapper's local type for `import type`, and wire the real function in the shell: registry (app names), normalize + analytics (posting, engagement) | that supplier merged |
 
-Slices 1–3 don't depend on other teams. Slice 4 is the main schedule risk: if the supplier PRs don't merge in time, the demo falls back to demo mode, plus a live walkthrough from the branch.
+**Fallback, if suppliers merge late:** the demo mode, plus whichever suppliers are wired in. Nothing from another team's unmerged branch enters this branch.
+
+**Cut on 2026-11-28 (moved to Later):**
+- the combined "All accounts" view (US-13.4)
+- dated privacy observations (US-6.5)
+
+**Scaled down:**
+- the design track: a short `DESIGN.md`, tokens and one critique pass
+- e2e testing: one walkthrough covering every Must story
+- the large generated sample: only if time allows
+- the usability round with people: only if the course allows it (Q9)
 
 ## 13. Success criteria
 
 - **Tests:** every Must scenario in §3 has its tagged tests passing. Root and `web` checks are green, with counts reported as measured. The structural tests (§10.2) pass.
 - **End to end:** the e2e run on the production build passes. All five pages can be reached by keyboard, and the demo banner is on every screen.
 - **Live:** a real account signs in at `127.0.0.1`, reads, shows the Overview and signs out with the data cleared. Manual steps and screenshots are in the PR.
-- **Usability:** at least 4 of 5 tasks completed without help by each of three first-time users, reported as observed.
-- **Performance:** baseline measured in slice 1 for presenting and first-rendering the Overview from a large generated sample (every collection at the 1,000-record cap), median of 5 runs. Proposed target: under 300 ms on a team laptop, to be confirmed once the baseline exists. Analysis runs in a Worker and never blocks input.
+- **Usability:** at least 4 of 5 tasks completed without help by each of three first-time users, reported as observed. If the course does not allow sessions (Q9), the agent proxy is reported instead, labelled as a proxy.
+- **Performance:** baseline measured for presenting and first-rendering the Overview from the partial sample (its main collections are at the 1,000-record cap), or from a larger generated sample if time allows; median of 5 runs. Proposed target: under 300 ms on a team laptop, to be confirmed once the baseline exists. Analysis runs in a Worker and never blocks input.
+- **Live with partial suppliers:** works with whichever suppliers are on `main`, the minimum being auth + adapters; each supplier's missing facts read "not available yet", never 0.
 - **Coupling:** no supplier type outside `src/ui/sources/`; no `temporary/` folder; adding a page touches only its own files and one navigation entry.
 - **Review:** the reviewer can run the demo from each PR description in two commands.
 
