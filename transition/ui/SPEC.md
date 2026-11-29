@@ -1,6 +1,6 @@
 # Spec: SocialLens frontend (`ui` module)
 
-Owners: Yinuo, ex188 (issue #13). Status: **draft v2 for review** (2026-11-28). Branch: `ui/dashboard`.
+Owners: Yinuo, ex188 (issue #13); Yinuo builds all parts for now (Q6). Status: **draft v2 for review** (2026-11-28). Branch: `ui/dashboard`.
 Replaces the bottom-up plan in `tasks/plan.md`. The contract in [`README.md`](README.md) will be rewritten from this spec once it is approved.
 
 **Changes in v2:**
@@ -536,10 +536,10 @@ Slices 1–3 don't depend on other teams. Slice 4 is the main schedule risk: if 
 
 1. **Composition root and `web/`:** does the team agree that the UI owns the composition root, in a top-level `web/` package? (Blocks slice 1.)
 2. **Dependencies:** approve react, react-dom, vite, @vitejs/plugin-react, vitest, @testing-library/react, happy-dom and @playwright/test (the last is already a root devDependency).
-3. **Retire the generic widget format?** Recommended: yes, keeping its honesty rules. ex188 should agree, since they started on the Overview against it.
+3. ~~**Retire the generic widget format?**~~ **Decided (2026-11-28):** yes. It follows from this spec's architecture (React pages with typed view models per page). Its honesty rules are kept in `ui-present`. T6 defines the first view models, and they serve as the template for the other pages.
 4. **Privacy module (G-4):** who computes dated observations? Without an owner, US-6 ships counts only.
 5. **Hosting:** is a local `127.0.0.1` demo acceptable for the final presentation (G-3)?
-6. **Split with ex188:** proposed: Yinuo takes `ui-ports`, `ui-sources`, `ui-state` and `app-shell`; ex188 takes `ui-present`, `ui-web` and the design track. The handshake between them is `ReadModel` plus the samples.
+6. ~~**Split with ex188**~~ **Decided (2026-11-28):** Yinuo owns all parts of the `ui` module for now. The layer boundaries stay as specified, so the work can be split again later at the same handshake (`ReadModel` plus the samples).
 7. **Design references:** are `pdsls/`, the `SocialLens/` prototype and Test_Module's styles the "existing work" to build on, or are there others?
 8. **CI for `web/`:** add a workflow so its checks gate PRs? This edits CI, so it needs the team.
 9. **Usability sessions:** are three classmates fine, and does an informal session need course approval?
