@@ -38,8 +38,6 @@ const PENDING_LAYER_TESTS: Record<string, string> = {
   'US-2.3:T': 'T23 auth wrapper (local input type, before auth merges)',
   'US-2.3:P': 'T10a words for the Start screen',
   'US-8.1:T': 'T24 analytics wrapper (local input type, before analytics merges)',
-  'US-8.1:P': 'T15 Engagement presenter',
-  'US-8.2:P': 'T15 Engagement presenter',
   'US-9.1:P': 'T16 Accounts presenter',
   'US-6.5:P': 'Later (cut 2026-11-28): needs a privacy-module owner (G-4)',
   'US-13.4:P': 'Later (cut 2026-11-28): combined scope',
