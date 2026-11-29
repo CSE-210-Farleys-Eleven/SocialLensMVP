@@ -81,6 +81,7 @@ const completeRead: ReadModel = {
       { handle: 'complete.fixture.test', firstSeenAt: '2025-03-15T12:00:00.000Z' },
     ],
   },
+  collectionTotal: complete(8),
   collections: [
     bsky('app.bsky.feed.post', complete(C_POSTS)),
     bsky('app.bsky.feed.like', complete(840)),
@@ -144,6 +145,7 @@ const partialRead: ReadModel = {
     createdAt: null,
     pastHandles: null,
   },
+  collectionTotal: complete(8),
   collections: [
     bsky('app.bsky.feed.post', capped(P_CAP)),
     bsky('app.bsky.feed.like', capped(P_CAP)),
@@ -200,6 +202,7 @@ const emptyRead: ReadModel = {
     createdAt: '2026-11-01T08:00:00.000Z',
     pastHandles: [{ handle: 'empty.fixture.test', firstSeenAt: '2026-11-01T08:00:00.000Z' }],
   },
+  collectionTotal: complete(5),
   collections: [
     bsky('app.bsky.feed.post', complete(0)),
     bsky('app.bsky.feed.like', complete(0)),
@@ -232,6 +235,7 @@ const personalRead: ReadModel = {
     createdAt: '2025-01-05T10:00:00.000Z',
     pastHandles: [{ handle: 'alex.fixture.test', firstSeenAt: '2025-01-05T10:00:00.000Z' }],
   },
+  collectionTotal: complete(4),
   collections: [
     bsky('app.bsky.feed.post', complete(A_POSTS)),
     bsky('app.bsky.feed.like', complete(95)),
@@ -261,6 +265,7 @@ const workRead: ReadModel = {
     createdAt: '2025-06-20T15:30:00.000Z',
     pastHandles: [{ handle: 'alex-work.fixture.test', firstSeenAt: '2025-06-20T15:30:00.000Z' }],
   },
+  collectionTotal: complete(4),
   collections: [
     bsky('app.bsky.feed.post', complete(12)),
     bsky('app.bsky.feed.like', complete(30)),

@@ -45,6 +45,7 @@ function example(): ReadModel {
       createdAt: '2024-02-01T00:00:00.000Z',
       pastHandles: [{ handle: 'old.fixture.test', firstSeenAt: '2024-02-01T00:00:00.000Z' }],
     },
+    collectionTotal: { value: 2, status: 'complete', reason: null },
     collections: [
       {
         nsid: 'app.bsky.feed.like',

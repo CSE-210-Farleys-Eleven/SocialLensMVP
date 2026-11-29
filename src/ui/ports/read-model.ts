@@ -22,7 +22,8 @@ export type ReasonCode =
   | 'not-indexed' // the public index (AppView) did not report it
   | 'no-supplier' // no module provides this yet
   | 'analysis-failed' // records were read, but the calculation did not run or failed
-  | 'not-checked'; // the check could not be performed
+  | 'not-checked' // the check could not be performed
+  | 'not-read'; // present in the repository, but SocialLens did not read it (an app it does not analyse)
 
 /** A number with its honesty label. `value: null` is unknown, never zero. */
 export interface Count {
@@ -38,7 +39,10 @@ export interface Problem {
   code: string;
   /** Collection NSID or source the problem concerns, or null. */
   where: string | null;
-  /** The supplier's own user-safe message. Shown as quoted text, never as markup. */
+  /**
+   * The supplier's own user-safe message, shown as quoted text, never as markup. Empty when the UI
+   * raised the problem itself (presenters then word it from `code`).
+   */
   detail: string;
   retryable: boolean;
 }
@@ -115,7 +119,12 @@ export interface ReadModel {
   origin: 'live' | 'demo';
   readAt: string; // ISO, UTC
   subject: SubjectFacts;
-  /** One per collection in the repo. */
+  /**
+   * How many collections the repository has. Unknown when the repository's collection list could
+   * not be read, so an empty `collections` is never mistaken for an empty repository.
+   */
+  collectionTotal: Count;
+  /** One per collection in the repo that is known. */
   collections: CollectionFacts[];
   /** null = analytics did not run or failed. */
   posting: PostingFacts | null;

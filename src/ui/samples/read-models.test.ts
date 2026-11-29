@@ -61,6 +61,8 @@ describe('sample reads (demo ReadModels)', () => {
       const nsids = read.collections.map((c) => c.nsid);
       expect(new Set(nsids).size).toBe(nsids.length);
       for (const c of read.collections) expect(c.nsid.startsWith(`${c.appId}.`)).toBe(true);
+      expectHonestCount(read.collectionTotal, `${read.did} collectionTotal`);
+      if (read.collectionTotal.status === 'complete') expect(read.collectionTotal.value).toBe(read.collections.length);
     }
   });
 
