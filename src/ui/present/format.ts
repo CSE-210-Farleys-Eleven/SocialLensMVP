@@ -2,7 +2,7 @@
  * The only place numbers become text. Locale-independent on purpose: output must be identical in
  * every browser and in tests. Renderers print these strings; they never format numbers themselves.
  */
-import type { MetricFormat, MetricStatus } from './contract';
+import type { MetricFormat, MetricStatus } from '../contract';
 
 export const AT_LEAST_PREFIX = 'At least ';
 export const UNKNOWN_TEXT = 'Unknown';

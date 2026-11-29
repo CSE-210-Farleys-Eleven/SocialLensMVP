@@ -1,6 +1,6 @@
 import type { ChartWidget, MetricStatus, Section, Widget } from '../contract';
-import { formatCount, statusTextFor } from '../format';
-import { lookupMetric } from '../glossary';
+import { formatCount, statusTextFor } from './format';
+import { lookupMetric } from './glossary';
 import type { TemporaryAnalyticsResult } from '../temporary/analytics-pr20';
 import { coverageReason } from './metric';
 

@@ -102,7 +102,7 @@ Test_Module = `CSE-210-Farleys-Eleven/Test_Module_SocialLens` at commit `2b2e993
 ## Rules the core enforces
 
 - A `null` input value is never printed as `0`. A partial count that can only grow is "At least N".
-- Every metric id has a glossary entry (`src/ui/glossary.ts`, tested). There's no score, engagement rate, reach or impressions. Those appear only in the "not available" list with a reason.
+- Every metric id has a glossary entry (`src/ui/present/glossary.ts`, tested). There's no score, engagement rate, reach or impressions. Those appear only in the "not available" list with a reason.
 - `href` values are https only. Post text, handles, URIs and error messages are plain strings in the model, and renderers must not parse them as markup.
 - `mode: 'demo'` whenever data came from fixtures. Renderers then show `DEMO_BANNER_TEXT` on every view.
 - Times are UTC and say so.
@@ -111,7 +111,7 @@ Test_Module = `CSE-210-Farleys-Eleven/Test_Module_SocialLens` at commit `2b2e993
 ## How to add a statistic
 
 1. The supplying module adds the field to its contract (their PR).
-2. Add a glossary entry in `src/ui/glossary.ts`.
+2. Add a glossary entry in `src/ui/present/glossary.ts`.
 3. Map the field to a widget in the core mapper, with a test for complete, partial and unknown values.
 4. No renderer change, unless it needs a new widget kind. Older renderers show `UNKNOWN_WIDGET_TEXT` for an unknown kind.
 

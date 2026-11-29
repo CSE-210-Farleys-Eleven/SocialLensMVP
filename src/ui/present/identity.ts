@@ -1,6 +1,6 @@
 import type { AdapterIssue, CoverageEntry, IdentityItem } from '../../adapters/contract';
 import type { DashboardModel, FactsWidget, Section, TableCell, UiInputs, Widget } from '../contract';
-import { AT_LEAST_PREFIX, formatCount, formatUtcDateTime, STATUS_TEXT, UNKNOWN_TEXT } from '../format';
+import { AT_LEAST_PREFIX, formatCount, formatUtcDateTime, STATUS_TEXT, UNKNOWN_TEXT } from './format';
 
 const text = (t: string): TableCell => ({ text: t, style: 'text', href: null });
 const code = (t: string): TableCell => ({ text: t, style: 'code', href: null });

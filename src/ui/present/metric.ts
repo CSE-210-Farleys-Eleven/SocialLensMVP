@@ -1,7 +1,7 @@
 import type { CoverageEntry } from '../../adapters/contract';
 import type { MetricFormat, MetricStatus, MetricValue, MetricWidget } from '../contract';
-import { formatMetricValue, statusTextFor } from '../format';
-import { lookupMetric } from '../glossary';
+import { formatMetricValue, statusTextFor } from './format';
+import { lookupMetric } from './glossary';
 
 export interface MetricSpec {
   id: string;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MetricValue, NoteWidget, Section, TableWidget } from '../contract';
-import { lookupMetric, UNAVAILABLE_METRICS } from '../glossary';
+import { lookupMetric, UNAVAILABLE_METRICS } from './glossary';
 import { SAMPLE_SCENARIOS } from '../samples';
 import type { TemporaryAnalyticsResult, TemporaryEngagementMetric } from '../temporary/analytics-pr20';
 import { engagementSections } from './engagement';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AdapterIssue, CoverageEntry, IdentityItem } from '../../adapters/contract';
 import type { FactsWidget, NoteWidget, Section, TableWidget } from '../contract';
-import { formatUtcDateTime } from '../format';
+import { formatUtcDateTime } from './format';
 import { SAMPLE_SCENARIOS } from '../samples';
 import { coverageSection, dashboardMode, identitySection } from './identity';
 

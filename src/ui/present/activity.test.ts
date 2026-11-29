@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CoverageEntry } from '../../adapters/contract';
 import type { MetricValue, Section } from '../contract';
-import { lookupMetric } from '../glossary';
+import { lookupMetric } from './glossary';
 import { SAMPLE_SCENARIOS } from '../samples';
 import type { TemporaryAnalyticsResult } from '../temporary/analytics-pr20';
 import { activitySummarySection } from './activity';

@@ -1,6 +1,6 @@
 import type { MetricStatus, Section, TableCell, Widget } from '../contract';
-import { formatCount } from '../format';
-import { UNAVAILABLE_METRICS } from '../glossary';
+import { formatCount } from './format';
+import { UNAVAILABLE_METRICS } from './glossary';
 import type {
   TemporaryAnalyticsResult,
   TemporaryEngagementKey,
