@@ -303,6 +303,12 @@ export type LoadOutcome =
 
 `ui-state` tags each `load` call with the account and a request id, and drops any outcome that is not from the account's current read: one replaced by a newer read (US-4.5), one cancelled (US-4.2), or one for an account that was signed out (US-3.3). Results are stored per account, so switching accounts never discards or mislabels a read. Implemented in [`src/ui/state/`](../../src/ui/state/) (T5a): a pure reducer over plain-JSON state, plus a read controller that holds the `AbortController`s.
 
+The session, demo mode, scope and page (T5b) live in the same state:
+- **On-demand reads:** a read starts for the account on screen when it has none: after sign-in (US-2.2), after switching (US-13.1), and on entering the demo. Other signed-in accounts are read when first shown.
+- **Demo mode:** shows the scenario's accounts through a demo `LoaderPort`. The live session is kept aside in `session`, so live and demo accounts never mix, and leaving the demo restores the live accounts and keeps no demo data.
+- **Page and scope:** switching accounts keeps the page; entering or leaving the demo resets it to the Overview.
+- **Pages read data only through `activeRead(state)`,** so they can only ever show the active account's own read (US-13.2).
+
 `PostingFacts`, `EngagementFacts` and `ObservationFacts` are defined in [`src/ui/ports/read-model.ts`](../../src/ui/ports/read-model.ts) (T2), which is the source of truth for every type in this section. Engagement metrics carry `total` and `measuredPosts` only; presenters compute averages. A compile-time check in `ports.test.ts` rejects functions, `Date`, `Map`, `Set` and optional properties in any port type.
 
 ---
