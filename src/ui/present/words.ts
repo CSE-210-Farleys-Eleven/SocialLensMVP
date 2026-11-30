@@ -107,3 +107,19 @@ export const APP_NOTES = {
 } as const;
 
 export const UNKNOWN_APP_NAME = 'An app SocialLens does not recognise';
+
+// ---------------------------------------------------------------------------
+// Problems: a supplier's own message is shown as given; a problem SocialLens raised itself (empty
+// detail) is worded from its code. Shared by the Accounts page and the read-failed screen.
+// ---------------------------------------------------------------------------
+
+const UI_PROBLEM_WORDS: Record<string, string> = {
+  'session-mismatch': 'The data read belongs to a different account, so it was not shown.',
+  'not-found': 'The account could not be found.',
+  'analysis-failed': reasonWords('analysis-failed', null),
+};
+
+/** The text to show for a problem while reading. */
+export function readProblemText(problem: { code: string; detail: string }): string {
+  return problem.detail !== '' ? problem.detail : (UI_PROBLEM_WORDS[problem.code] ?? 'Something went wrong while reading.');
+}

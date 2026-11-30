@@ -9,7 +9,7 @@ import type { Problem, ReadModel, ServerRole } from '../ports/read-model';
 import { coverageSentence, LIST_UNREAD } from './derive/coverage';
 import { formatUtcDateTime } from './format';
 import type { SectionHelp } from './view';
-import { collectionWords, countWords, reasonWords } from './words';
+import { collectionWords, countWords, readProblemText } from './words';
 
 export interface AccountsAccountView {
   did: string;
@@ -62,12 +62,6 @@ const SERVER_WORDS: Record<ServerRole, string> = {
 const SEVERITY_ORDER: Record<Problem['severity'], number> = { error: 0, warning: 1, info: 2 };
 const SEVERITY_TEXT: Record<Problem['severity'], string> = { error: 'Error', warning: 'Warning', info: 'Note' };
 
-/** Words for problems SocialLens raises itself (no supplier message). */
-const UI_PROBLEM_WORDS: Record<string, string> = {
-  'session-mismatch': 'The data read belongs to a different account, so it was not shown.',
-  'not-found': 'The account could not be found.',
-  'analysis-failed': reasonWords('analysis-failed', null),
-};
 
 /** Coverage labels that are not collections. */
 const WHERE_WORDS: Record<string, string> = { engagement: 'Interaction counts' };
@@ -122,7 +116,7 @@ function accountView(read: ReadModel): AccountsAccountView {
         .sort((a, b) => SEVERITY_ORDER[a.p.severity] - SEVERITY_ORDER[b.p.severity] || a.i - b.i)
         .map(({ p }) => ({
           severityText: SEVERITY_TEXT[p.severity],
-          text: p.detail !== '' ? p.detail : (UI_PROBLEM_WORDS[p.code] ?? 'Something went wrong while reading.'),
+          text: readProblemText(p),
           where: whereWords(p.where),
           code: p.where,
         })),
