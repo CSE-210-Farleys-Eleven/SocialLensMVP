@@ -1,3 +1,7 @@
+// ARCHIVED 2026-11-29 (task T17) — NOT USED BY THE CURRENT VERSION of SocialLens.
+// Not compiled, not tested, not exported. Kept for reference only; see README.md in
+// transition/ui/archive/v1-dashboard-model/. The current contract is transition/ui/README.md.
+
 import type { CoverageEntry } from '../../adapters/contract';
 import type { MetricFormat, MetricStatus, MetricValue, MetricWidget } from '../contract';
 import { formatMetricValue, statusTextFor } from './format';

@@ -1,3 +1,7 @@
+// ARCHIVED 2026-11-29 (task T17) — NOT USED BY THE CURRENT VERSION of SocialLens.
+// Not compiled, not tested, not exported. Kept for reference only; see README.md in
+// transition/ui/archive/v1-dashboard-model/. The current contract is transition/ui/README.md.
+
 /** TEMPORARY — copied (simplified) from Test_Module_SocialLens@2b2e993 src/analytics/contract.ts
  *  (`Histogram`, `Streak`, `WeekOverWeek`, `TopPost`). PR #20 does not compute these.
  *  Replace with `import type` from src/analytics/contract if the analytics owner adds them, or drop.

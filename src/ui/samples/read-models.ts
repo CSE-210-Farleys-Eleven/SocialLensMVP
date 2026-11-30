@@ -10,7 +10,7 @@
  *   empty         confirmed zeros everywhere (never unknown)
  *   two-accounts  two signed-in accounts read at different times; the second one's analysis failed
  *
- * The old `UiInputs` samples in ./index.ts stay until the old contract is retired (T17).
+ * The old `UiInputs` samples are archived in transition/ui/archive/v1-dashboard-model/ (T17).
  */
 import type { CollectionFacts, Count, EngagementFacts, PostingFacts, ReadModel } from '../ports/read-model';
 

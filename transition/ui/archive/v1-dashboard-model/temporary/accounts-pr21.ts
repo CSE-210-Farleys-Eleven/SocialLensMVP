@@ -1,3 +1,7 @@
+// ARCHIVED 2026-11-29 (task T17) — NOT USED BY THE CURRENT VERSION of SocialLens.
+// Not compiled, not tested, not exported. Kept for reference only; see README.md in
+// transition/ui/archive/v1-dashboard-model/. The current contract is transition/ui/README.md.
+
 /** TEMPORARY — copied from SocialLensMVP PR #21 (branch feature/registry_and_account) src/registry/types.ts,
  *  minus `AccountEntry.request` (holds a function, so it never reaches the ui).
  *  Replace with `import type` from src/registry/contract once PR #21 merges.

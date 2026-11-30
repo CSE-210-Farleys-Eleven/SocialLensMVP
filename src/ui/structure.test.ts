@@ -20,16 +20,11 @@ const SPEC = resolve(UI, '../../transition/ui/SPEC.md');
 // The lists. Edit these as work lands; the tests keep them honest.
 // ---------------------------------------------------------------------------
 
-/** Old-contract files that still import other modules' types. All are deleted in T17. */
-const LEGACY_SUPPLIER_IMPORTS = new Set([
-  'contract.ts',
-  'present/metric.ts',
-  'samples/index.ts',
-  'temporary/accounts-pr21.ts',
-  'temporary/analytics-pr20.ts',
-  'temporary/extended-activity.ts',
-  'temporary/privacy-observations.ts',
-]);
+/**
+ * Files outside sources/ allowed to import another module. Empty since T17 archived the old contract;
+ * keep it empty. (The stale-entry check below still guards it if an exception is ever added.)
+ */
+const LEGACY_SUPPLIER_IMPORTS = new Set<string>([]);
 
 /** "US-n.m:LAYER" → the task that will add the test. */
 const PENDING_LAYER_TESTS: Record<string, string> = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMetricValue, formatUtcDateTime, statusTextFor } from './format';
+import { formatMetricValue, formatUtcDateTime } from './format';
 
 // Ported from the retired present/identity.test.ts (T16).
 describe('formatUtcDateTime', () => {
@@ -49,19 +49,5 @@ describe('formatMetricValue', () => {
 
   it('does not depend on the runtime locale', () => {
     expect(formatMetricValue(9876543.21, 'complete', false, 'decimal1')).toBe('9,876,543.2');
-  });
-});
-
-describe('statusTextFor', () => {
-  it.each([
-    [5, 'complete', ''],
-    [0, 'complete', 'Observed zero'],
-    [5, 'partial', 'Partial'],
-    [0, 'partial', 'Partial'],
-    [null, 'unknown', 'Unknown'],
-    [null, 'not-available', 'Not available on this app'],
-    [null, 'complete', 'Unknown'],
-  ] as const)('%s %s -> "%s"', (value, status, expected) => {
-    expect(statusTextFor(value, status)).toBe(expected);
   });
 });
