@@ -111,6 +111,13 @@ describe('safeServiceOrigin', () => {
     'https://10.0.0.5',
     'https://pds.local',
     'https://svc.internal',
+    // a trailing dot names the same host, so it must not get past the checks
+    'https://localhost.',
+    'https://foo.localhost.',
+    'https://printer.local.',
+    'https://svc.internal.',
+    'https://intranet.',
+    'https://printer.local..',
     'https://intranet',
     'https://user:pw@pds.example.com',
     'https://pds.example.com/path',
@@ -118,6 +125,9 @@ describe('safeServiceOrigin', () => {
     'javascript:alert(1)',
     'not a url',
   ])('rejects %s', (u) => expect(safeServiceOrigin(u, strict)).toBeNull());
+  it('still accepts a public host written with a trailing dot', () => {
+    expect(safeServiceOrigin('https://pds.example.com.', strict)).toBe('https://pds.example.com.');
+  });
   it('rejects non-strings', () => {
     expect(safeServiceOrigin(null, strict)).toBeNull();
     expect(safeServiceOrigin(42, strict)).toBeNull();

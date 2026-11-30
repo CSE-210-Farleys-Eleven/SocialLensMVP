@@ -128,7 +128,8 @@ export function safeServiceOrigin(raw: unknown, ctx: Pick<AdapterContext, 'allow
   if (u.username || u.password || u.search || u.hash || u.pathname !== '/') return null;
   if (ctx.allowInsecureHosts) return u.protocol === 'https:' || u.protocol === 'http:' ? u.origin : null;
   if (u.protocol !== 'https:') return null;
-  const host = u.hostname.toLowerCase();
+  // `localhost.` and `localhost` are the same host: drop trailing dots before checking.
+  const host = u.hostname.toLowerCase().replace(/\.+$/, '');
   const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':') || host.startsWith('[');
   if (isIp || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || !host.includes('.')) {
     return null;
