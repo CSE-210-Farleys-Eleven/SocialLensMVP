@@ -424,7 +424,7 @@ web/
 
 **Reuse from the current branch:** `format.ts`, `glossary.ts`, the status and "At least N" logic in `present/metric.ts` (moved from `map/` in slice 0), the timeline logic (gap rule, day cap, axis thinning), the samples (rewritten as `ReadModel`s), and the honesty tests.
 
-**Retired:** `UiInputs` (replaced by the ports), `src/ui/temporary/` (replaced by translators), and the generic widget format `DashboardModel` (Open Question 3).
+**Retired:** `UiInputs` (replaced by the ports), `src/ui/temporary/` (replaced by translators), and the generic widget format `DashboardModel` (Open Question 3). **Done in T17 (2026-11-29):** the old contract, its samples and tests, the old README contract, and the dead `statusTextFor` are archived in [`archive/v1-dashboard-model/`](archive/v1-dashboard-model/README.md). Every file there is labelled "not used by the current version"; none is compiled, tested or exported. `transition/ui/README.md` now documents the current contract.
 
 ---
 

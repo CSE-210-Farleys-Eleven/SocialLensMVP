@@ -1,139 +1,93 @@
-# ui: input / output contract
+# ui: contract
 
-Owner: Yinuo. Source of truth for types: [`src/ui/contract.ts`](../../src/ui/contract.ts).
-Schema version: **1**. Status: **draft**: the core contract, glossary and samples exist. The mappers and the renderer don't exist yet (plan: `tasks/plan.md` on branch `ui/dashboard`).
+Owner: Yinuo (issue #13). Design and user stories: [`SPEC.md`](SPEC.md). Source of truth for types: [`src/ui/ports/`](../../src/ui/ports/) and the presenters in [`src/ui/present/`](../../src/ui/present/). Public entry point: [`src/ui/index.ts`](../../src/ui/index.ts).
 
-## Two layers
+The previous contract (`UiInputs` → `DashboardModel`) is archived in [`archive/v1-dashboard-model/`](archive/v1-dashboard-model/README.md) and is **not used by the current version**.
 
-| Layer | Where | What | Depends on |
-|---|---|---|---|
-| **core** | `src/ui/` | Turns other modules' outputs into a `DashboardModel`: every heading, number, label and note, already formatted. Holds every product rule. | TypeScript only. No DOM, no framework, no new dependencies. Checked by the root `npm run check`. |
-| **renderer** | separate package (location to be agreed; proposed `ui-web/`) | Draws a `DashboardModel`. Markup only: no rules, no formatting, no data shaping. | Its own `package.json`. Proposed: React + Vite. Imports only `src/ui/index.ts`. |
+## What the ui module does
 
-Changing the frontend stack means replacing the renderer folder. The core, this contract and the tests stay.
+It turns what other modules supply into every word, number and label the SocialLens pages show. It also runs the app's state: sign-in, reading, cancel, demo mode and switching accounts. It is framework-free TypeScript. The React renderer and the composition root will live in `web/` (pending team approval, spec Q1 and Q2) and import only `src/ui/index.ts`.
 
-The renderer is not in `src/ui/` because the root tooling treats all of `src/` the same way. The root `tsconfig` has no JSX support, the root `vitest run` collects every `*.test.tsx`, and `scripts/check-boundaries.mjs` walks every folder. Each of these would need edits to files other modules depend on.
-
-## Input: `UiInputs`
-
-The app shell collects these and passes them to the core. A `null` field means its supplier didn't run or failed. The page then says so instead of showing zeros.
-
-| Field | Type | Supplier | On `main`? |
-|---|---|---|---|
-| `analytics` | `AnalyticsResult` | analytics `analyze()` | No, PR #20. Temporary copy |
-| `identity` | `IdentityItem` | adapters | Yes |
-| `profile` | `ProfileStatsItem` | adapters | Yes |
-| `coverage` | `CoverageEntry[]` (every collection read) | adapters | Yes |
-| `issues` | `AdapterIssue[]` | adapters | Yes |
-| `accounts` | `AccountsRegistryOutput` without `request` | registry `loadAccounts()` | No, PR #21. Temporary copy |
-| `auth` | sign-in state + `SessionInfo` | auth | No module. Temporary |
-| `privacy` | privacy observations | none yet | No module. Temporary |
-| `extendedActivity` | hours, weekdays, streaks, week-over-week, top posts | analytics, not computed by PR #20 | No. Temporary |
-
-The UI only uses `import type` from other modules' `contract.ts`, and those reach `main` only once a PR merges. So inputs that aren't on `main` yet are typed by local copies.
-
-## Temporary inputs
-
-Each file starts with a `TEMPORARY —` header naming its source and what replaces it. A test fails if a header is missing or a file is not listed here.
-
-| File | Copied from | Replace with | Blocked on |
-|---|---|---|---|
-| `src/ui/temporary/analytics-pr20.ts` | PR #20 `src/analytics/contract.ts` | `import type { AnalyticsResult } from '../analytics/contract'` | PR #20 merge |
-| `src/ui/temporary/accounts-pr21.ts` | PR #21 `src/registry/types.ts` (minus `request`) | `import type` from `src/registry/contract` | PR #21 merge |
-| `src/ui/temporary/auth-session.ts` | PR #21 `SessionInfo` + Test_Module `src/auth/contract.ts` | `import type` from `src/auth/contract` | auth module |
-| `src/ui/temporary/privacy-observations.ts` | Test_Module `src/analytics/privacy/contract.ts` | the privacy module's contract | no owner yet |
-| `src/ui/temporary/extended-activity.ts` | Test_Module `src/analytics/contract.ts` | `import type` from `src/analytics/contract`, or drop | analytics roadmap |
-
-Test_Module = `CSE-210-Farleys-Eleven/Test_Module_SocialLens` at commit `2b2e993`.
-
-## Output: `DashboardModel`
-
-```jsonc
-{
-  "schemaVersion": 1,
-  "mode": "demo",                       // "demo" when any coverage source is "fixtures"
-  "fetchedAt": "2026-11-10T20:30:00.000Z",
-  "subject": { "did": "did:plc:fixture…", "handle": "complete.fixture.test" },
-  "views": [                            // navigation order
-    {
-      "id": "overview", "title": "Overview", "available": true,
-      "sections": [
-        {
-          "id": "activity-summary", "title": "Activity", "description": null,
-          "widgets": [
-            { "kind": "metric", "metric": {
-                "id": "activity.posts", "label": "Posts published",
-                "value": 1000, "status": "partial", "isLowerBound": true, "format": "integer",
-                "valueText": "At least 1,000", "statusText": "Partial",
-                "reason": "The post read stopped at the 1,000-record cap.", "detail": null } }
-          ]
-        }
-      ]
-    }
-  ],
-  "footer": ["Counts are observations, not scores. Times are UTC."]
-}
+```
+ auth ─┐                                  ┌─► SessionPort ─┐
+ registry, adapters, normalize, analytics ┴─► LoaderPort  ─┤  (filled in web/src/shell/)
+                                                           ▼
+   src/ui/sources/ (translators) ──► ReadModel ──► src/ui/state/ ──► src/ui/present/ ──► web/ (prints)
 ```
 
-### Widget kinds
+## Input: what the UI needs (its ports)
 
-| `kind` | Shows | Renderer must |
+The UI defines what it needs in its own terms. **Suppliers never see these types; a translator adapts each supplier to them.**
+
+| Port | Kind | What it is |
 |---|---|---|
-| `metric` | One number with its honesty label | Print `valueText` and `statusText` as given. Show the definition from `lookupMetric(id)` |
-| `chart` | Stacked bars over UTC days, hours or weekdays | Draw bars **and** offer the same `points` as a data table. A `null` value is unknown: draw no bar and print "Unknown" in the table, never 0. Label only `axisLabelIndices`. Show `emptyText` when there's nothing to draw |
-| `table` | Rows of cells | Render cells as text. Link only when `href` is set (core sets it only for https) |
-| `facts` | Label/value pairs, e.g. the identity card | Same cell rules as `table` |
-| `note` | A sentence. `sample-data` tone marks temporary content | Make `sample-data` notes visually distinct |
-| `observation` | A privacy observation: evidence, source, limitation, action | Show all four parts. Render sample URIs as code, never as links |
-| anything else | A widget from a newer core | Show `UNKNOWN_WIDGET_TEXT` and keep rendering (`isKnownWidget`) |
+| `ReadModel` | data | Facts about **one read of one account**: identity, collection counts, posting and engagement facts, problems, servers contacted. Facts only: values, statuses (`complete`, `partial`, `unknown`, `not-available`) and reason codes, never sentences. Additive: totals and denominators, never only averages. Plain JSON. |
+| `SessionPort` | commands | `start`, `signIn`, `switchTo`, `signOut`, `subscribe`. Never rejects. |
+| `LoaderPort` | commands | `load(did, signal, onStep)` → done, failed or cancelled. Never rejects; aborting the signal cancels. |
+| `Clock` | commands | `now()`, injected so tests use a fixed time. |
 
-### Status vocabulary
+**What we need from each module**, and how it is wired (spec §7):
 
-| `status` | `valueText` | `statusText` | Meaning |
+| Module | The UI reads | Translator | Status |
 |---|---|---|---|
-| `complete` | `"12"`; `"0"` | `""`; `"Observed zero"` | Fully observed. A 0 is a real zero |
-| `complete`, `value: null` | `"No posts"` | `""` | Fully observed, nothing to compute (e.g. an average over zero posts). Not unknown, not 0 |
-| `partial` | `"At least 12"` when `isLowerBound`, else `"3.4"` | `"Partial"` | Some data wasn't read. `reason` says what |
-| `unknown` | `"Unknown"` | `"Unknown"` | Nothing trustworthy was observed. Never shown as 0 |
-| `not-available` | `"Not available"` | `"Not available on this app"` | No supported app can supply it |
+| adapters | identity, coverage per collection, issues | `fromAdapterResult(result, { expectedDid, apps, endpoints })` | on `main`; wired |
+| auth | signed-in accounts, active account, issues; the auth service | `snapshotFromAuth`, `createSessionPort(service)` | local input type from PR #23 @ `0dc1ab9`; swapped on merge |
+| registry | apps per account (names, supported, collections), issues | `appsFromRegistry(output, did)` | local input type from PR #21 @ `cb667aa`; swapped on merge |
+| analytics | activity summary, engagement totals and denominators, coverage | `fromAnalytics(result)` | local input type from PR #20 @ `a49eda8`; swapped on merge |
+| normalize | — | none: the loader passes its output to analytics | — |
 
-`complete`, `partial` and `unknown` are the analytics module's words (PR #20). `not-available` comes from Test_Module.
+Until a supplier is wired in, its part of the `ReadModel` is `null`, and pages say "Not available" with the reason, never 0.
 
-## Rules the core enforces
+**If you change your module's output:** only that one translator in `src/ui/sources/` changes. Please mention the ui module in your PR so the translator can follow.
 
-- A `null` input value is never printed as `0`. A partial count that can only grow is "At least N".
-- Every metric id has a glossary entry (`src/ui/present/glossary.ts`, tested). There's no score, engagement rate, reach or impressions. Those appear only in the "not available" list with a reason.
-- `href` values are https only. Post text, handles, URIs and error messages are plain strings in the model, and renderers must not parse them as markup.
-- `mode: 'demo'` whenever data came from fixtures. Renderers then show `DEMO_BANNER_TEXT` on every view.
-- Times are UTC and say so.
-- Plain JSON only.
+## Output: one typed view model per page and screen
 
-## How to add a statistic
+Every string is final, user-facing text. The renderer prints it as given: no formatting, no rewording, no rules.
 
-1. The supplying module adds the field to its contract (their PR).
-2. Add a glossary entry in `src/ui/present/glossary.ts`.
-3. Map the field to a widget in the core mapper, with a test for complete, partial and unknown values.
-4. No renderer change, unless it needs a new widget kind. Older renderers show `UNKNOWN_WIDGET_TEXT` for an unknown kind.
+| Function | Page or screen | Stories |
+|---|---|---|
+| `presentOverview(reads)` | Overview | US-5 |
+| `presentPrivacy(reads)` | What's public | US-6 |
+| `presentActivity(reads)` | Activity (summary and posts per day, UTC) | US-7 |
+| `presentEngagement(reads)` | Engagement | US-8 |
+| `presentAccounts(reads)` | Accounts and what was read | US-9, US-3.1 |
+| `presentStart`, `presentLoading`, `presentReadEnded`, `presentFrame` | Start, Loading, Read cancelled or failed, the banner, navigation, switcher and footer | US-1, US-2, US-4, US-10 |
+
+Each page function takes the reads in scope (one or more accounts) and returns one section per account.
+
+**Conventions a renderer relies on:**
+- `code` fields hold technical detail (an NSID, a DID, an address); show them second, in a code style.
+- `href` is set only for https links; link nothing else.
+- Source text (post text, handles, supplier messages) is plain text, never markup.
+- A chart's `points` are also its table; a `null` value is unknown: draw no bar, print "Unknown".
+
+## State
+
+`createWorkspaceStore()` plus `createWorkspaceActions({ store, session, loader, demo })`. This holds one read per signed-in account, read independently. Results are kept only for the account's current read: a replaced read, a cancelled read or a signed-out account's late result is dropped. Pages read data only through `activeRead(state)`. Demo mode reads through a demo `LoaderPort` and never mixes with live accounts.
+
+## Rules the core enforces (each with tests)
+
+- Unknown is never shown as 0. A capped count reads "At least N". A confirmed empty value reads "None", and an average over zero posts reads "No posts".
+- Every number that is not complete says why and what to do next.
+- Self-only: a result about any account other than the one requested is refused.
+- No score, grade, rating or risk level. Metrics SocialLens cannot measure honestly are listed with reasons.
+- No unexplained jargon in plain text; times say UTC.
+- Supplier types appear only in `src/ui/sources/`, and page presenters never import each other (`src/ui/structure.test.ts`).
+- Every Must scenario tagged `[T]`, `[P]` or `[S]` in the spec has a test at its layer, checked by the same structural test.
+
+## How to add something
+
+- **A statistic from an existing supplier:** add its field to that supplier's translator input; add a fact to `ReadModel` if needed; add a glossary entry; show it in the page presenter. Write the presenter test first, naming the scenario id.
+- **A page:** add one presenter file and one React page file, plus one navigation entry (spec §5.2). It must not import another page.
+- **A new supplier:** add one translator in `src/ui/sources/` with a local input type, and wire it in the composition root.
 
 ## Samples
 
-`SAMPLE_SCENARIOS` (`src/ui/samples/`) holds three synthetic `UiInputs`:
+`SAMPLE_READS` holds four synthetic scenarios as `ReadModel`s: `complete`, `partial` (capped and failed reads, hostile text, a non-https address), `empty` (confirmed zeros) and `two-accounts`. They use only `did:plc:fixture…` and `*.fixture.test` identities, and demo data contacts no server.
 
-- **complete:** every collection read to the end.
-- **partial:** the post read hit its cap, a listing failed and some counters are missing. It includes an HTML-looking post text and a `javascript:` citation URL for safety tests.
-- **empty:** observed zeros everywhere.
-
-They use only `did:plc:fixture…` and `*.fixture.test` identities.
-
-## Tests
+## Commands
 
 ```
-npm run check
+npm run check     # typecheck + module boundaries + all tests (includes src/ui)
+npm test          # tests only
 ```
-
-`src/ui/contract.test.ts` covers:
-
-- the temporary-input headers and this table
-- samples being plain JSON, using only fixture identities, and having consistent timelines
-- glossary completeness
-- the `isKnownWidget` fallback
