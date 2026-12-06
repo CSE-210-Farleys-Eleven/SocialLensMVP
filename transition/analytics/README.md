@@ -39,7 +39,7 @@ Analytics takes the normalized rows as given. The normalizer handles post identi
 | `activity.status` | Completeness of the post count. |
 | `activity.postCount` | Observed post count including replies, or `null` when coverage cannot establish a count and there are no observed posts. |
 | `activity.originals`, `activity.replies`, `activity.unknownReplyStatus` | Counts of observed posts with each reply classification. |
-| `activity.undatedPosts` | Observed posts without a usable publication time, including invalid calendar dates. They still contribute to the post count, reply classification and any measured engagement. |
+| `activity.undatedPosts` | Observed posts without a usable publication time, including invalid calendar dates and timestamps whose UTC year falls outside `0000` through `9999`. They still contribute to the post count, reply classification and any measured engagement. |
 | `activity.byUtcDay` | Publication counts in ascending UTC date order, each with `date` (`YYYY-MM-DD`) and `postCount`. Only days with at least one dated post appear. |
 | `engagement.likeCount`, `engagement.replyCount`, `engagement.repostCount`, `engagement.quoteCount` | Each metric returns `status`, `total`, `average` and `measuredPosts`. Totals and averages are computed independently for each metric across posts with a known value, including replies. |
 | `coverage.posts`, `coverage.engagement` | Copies of the corresponding `app.bsky.feed.post` and `engagement` coverage entries, including source, completeness and any reason. Consumers can identify synthetic coverage by `source: 'fixtures'`. |

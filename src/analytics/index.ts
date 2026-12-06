@@ -13,7 +13,10 @@ function parsePublicationTime(value: string | null): number {
   if (!Number.isFinite(midnight.getTime()) || midnight.toISOString().slice(0, 10) !== calendarDate) {
     return NaN;
   }
-  return Date.parse(value);
+  const timestamp = Date.parse(value);
+  // UTC conversion can cross a year boundary beyond the YYYY-MM-DD contract.
+  const utcYear = new Date(timestamp).getUTCFullYear();
+  return utcYear >= 0 && utcYear <= 9999 ? timestamp : NaN;
 }
 
 function confirmsCount(entries: AnalyticsInput['coverage'], count: number): boolean {
