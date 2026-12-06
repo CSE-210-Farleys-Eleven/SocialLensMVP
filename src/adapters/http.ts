@@ -129,7 +129,11 @@ export function safeServiceOrigin(raw: unknown, ctx: Pick<AdapterContext, 'allow
   if (ctx.allowInsecureHosts) return u.protocol === 'https:' || u.protocol === 'http:' ? u.origin : null;
   if (u.protocol !== 'https:') return null;
   // `localhost.` and `localhost` are the same host: drop trailing dots before checking.
-  const host = u.hostname.toLowerCase().replace(/\.+$/, '');
+  // A DNS name is at most 253 characters; reject longer ones before any scanning.
+  if (u.hostname.length > 253) return null;
+  let end = u.hostname.length;
+  while (end > 0 && u.hostname.charCodeAt(end - 1) === 46) end--; // linear scan, no regex backtracking
+  const host = u.hostname.slice(0, end).toLowerCase();
   const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.includes(':') || host.startsWith('[');
   if (isIp || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || !host.includes('.')) {
     return null;

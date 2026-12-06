@@ -128,6 +128,20 @@ describe('safeServiceOrigin', () => {
   it('still accepts a public host written with a trailing dot', () => {
     expect(safeServiceOrigin('https://pds.example.com.', strict)).toBe('https://pds.example.com.');
   });
+  it('handles a hostname with a huge run of dots in linear time', () => {
+    const raw = 'https://a.' + '.'.repeat(64000) + 'example.com';
+    const t = performance.now();
+    safeServiceOrigin(raw, strict);
+    expect(performance.now() - t).toBeLessThan(200);
+  });
+  it('handles a huge run of trailing dots in linear time and still rejects it', () => {
+    const t = performance.now();
+    expect(safeServiceOrigin('https://localhost' + '.'.repeat(64000), strict)).toBeNull();
+    expect(performance.now() - t).toBeLessThan(200);
+  });
+  it('rejects overlong hostnames', () => {
+    expect(safeServiceOrigin('https://' + 'a'.repeat(300) + '.example.com', strict)).toBeNull();
+  });
   it('rejects non-strings', () => {
     expect(safeServiceOrigin(null, strict)).toBeNull();
     expect(safeServiceOrigin(42, strict)).toBeNull();
