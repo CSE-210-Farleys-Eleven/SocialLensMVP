@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import reportPreview from './sample-report.png';
 import type { StartViewModel } from '../../src/ui';
 
 export function BrighterStart({ model, onDemo, onSignIn }: {
@@ -8,10 +9,11 @@ export function BrighterStart({ model, onDemo, onSignIn }: {
 }) {
   const [paused, setPaused] = useState(false);
   return <div className="brighter" data-sky-paused={paused}>
-    <header className="brighter-brand">{model.title}<button className="sky-toggle" type="button" onClick={() => setPaused(!paused)}>{paused ? "Resume sky motion" : "Pause sky motion"}</button></header>
+    <header className="brighter-brand"><button className="sky-toggle" type="button" onClick={() => setPaused(!paused)}>{paused ? "Resume sky motion" : "Pause sky motion"}</button></header>
     <section className="brighter-hero" aria-labelledby="start-title">
-      <h1 id="start-title">Your Bluesky in focus.<br />Little details, revealed.</h1>
+      <div className="product-copy"><h1 id="start-title">Your Bluesky in focus.<br />Little details, revealed.</h1>
       <p>Meet your public Bluesky activity from a whole new angle.<br />Find the patterns, explore the context, and keep the story yours.</p>
+
       <form aria-describedby="signin-note" onSubmit={event => {
         event.preventDefault();
         const handle = new FormData(event.currentTarget).get('handle');
@@ -26,12 +28,22 @@ export function BrighterStart({ model, onDemo, onSignIn }: {
         <p id="signin-note">{model.signIn.unavailableText ?? model.signIn.disclosure}</p>
         {model.signIn.problemText && <p role="status">{model.signIn.problemText}</p>}
       </form>
+      <button className="brighter-demo-cta" onClick={() => onDemo("complete")}>Try the demo</button>
       <details className="brighter-demo">
-        <summary>Just browsing? Try a fictional demo →</summary>
+        <summary>Choose a demo scenario</summary>
         <div>{model.demo.choices.map(choice =>
           <button key={choice.id} onClick={() => onDemo(choice.id)}>{choice.label}</button>
         )}</div>
       </details>
+
+      </div>
+
+
+      <figure className="product-preview">
+        <figcaption>Sample report <span>Fictional data</span></figcaption>
+        <img src={reportPreview} width={1440} height={1100}
+          alt="SocialLens account workspace with report navigation and questions about account history, public records, and engagement." />
+      </figure>
     </section>
     <div className="brighter-previews">
       <section className="brighter-preview brighter-rhythm">
@@ -50,5 +62,13 @@ export function BrighterStart({ model, onDemo, onSignIn }: {
         <p>Only your own signed-in account.<br />Read-only access. No posting or editing.<br />Reports stay in this browser session.</p>
       </section>
     </div>
+    <section className="brighter-guide" aria-labelledby="brighter-guide-title">
+      <h2 id="brighter-guide-title">How SocialLens works</h2>
+      <ol>
+        <li><strong>Sign in with Bluesky</strong><p>Authorize access to your own account on Bluesky.</p></li>
+        <li><strong>Read your public records</strong><p>SocialLens reads what is public without changing your records.</p></li>
+        <li><strong>Explore your report</strong><p>See activity, engagement, and how much data was available.</p></li>
+      </ol>
+    </section>
   </div>;
 }

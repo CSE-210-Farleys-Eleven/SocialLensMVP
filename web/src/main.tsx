@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { createRoot } from 'react-dom/client';
 import {
@@ -9,7 +9,11 @@ import type { ActivityAccountView, PageId, PageLink, ReadModel, WorkspaceState }
 import { actions, demoIds, store } from './shell/demo';
 import { BrighterStart } from './BrighterStart';
 import { Result, Section, Status, Table } from './dashboard-components';
+import { LandingSite } from './LandingSite';
+import { AccountGuide, ReportPath, pathTarget } from './AccountGuide';
+import type { AccountPath } from './AccountGuide';
 import './style.css';
+import './demo-scenario.css';
 
 function Jump({ link }: { link: PageLink }) {
   return <button className="text-button" type="button" onClick={() => actions.selectPage(link.page)}>{link.label} →</button>;
@@ -35,7 +39,7 @@ function Timeline({ timeline }: { timeline: ActivityAccountView['timeline'] }) {
   </Section>;
 }
 
-function Page({ state, model }: { state: WorkspaceState; model: ReadModel }) {
+function Page({ state, model, history }: { state: WorkspaceState; model: ReadModel; history: boolean }) {
   const reads = [model];
   if (state.page === 'overview') {
     const page = presentOverview(reads);
@@ -64,6 +68,8 @@ function Page({ state, model }: { state: WorkspaceState; model: ReadModel }) {
     const page = presentPrivacy(reads);
     return <><PageHeading page={page} />{page.accounts.map(a => <article key={a.did}>
       <AccountHeading heading={a.heading} time={a.readAtText} />
+      {history && <Section title="Public identity" help={a.identity.help}><dl>{a.identity.facts.map(f => <div key={f.label}><dt>{f.label}</dt>
+        <dd>{f.href ? <a href={f.href}>{f.value}</a> : f.value}{f.code && <code>{f.code}</code>}{f.note && <small>{f.note}</small>}</dd></div>)}</dl><p><Jump link={{ page: "accounts", label: "Check what was read" }} /></p></Section>}
       {a.blocks && <Section featured title={a.blocks.heading}><Result value={a.blocks.countText} compact /><p>{a.blocks.body}</p><p>{a.blocks.action}</p></Section>}
       <Section featured={!a.blocks} title="Public records" help={a.records.help}><p className={!a.blocks ? "key-result" : undefined}>{a.records.summary}</p>{a.records.groups.map(g => <div key={g.code}>
         <h4>{g.name}</h4>{g.note && <p>{g.note}</p>}
@@ -71,8 +77,9 @@ function Page({ state, model }: { state: WorkspaceState; model: ReadModel }) {
           <>{r.name}<code>{r.code}</code></>, <>{r.valueText} <small>{r.statusText}</small>{r.reasonText && <p>{r.reasonText}</p>}</>, r.meaning,
         ] }))} />
       </div>)}</Section>
-      <Section title="Public identity" help={a.identity.help}><dl>{a.identity.facts.map(f => <div key={f.label}><dt>{f.label}</dt>
-        <dd>{f.href ? <a href={f.href}>{f.value}</a> : f.value}{f.code && <code>{f.code}</code>}{f.note && <small>{f.note}</small>}</dd></div>)}</dl></Section>
+
+      {!history && <Section title="Public identity" help={a.identity.help}><dl>{a.identity.facts.map(f => <div key={f.label}><dt>{f.label}</dt>
+        <dd>{f.href ? <a href={f.href}>{f.value}</a> : f.value}{f.code && <code>{f.code}</code>}{f.note && <small>{f.note}</small>}</dd></div>)}</dl></Section>}
     </article>)}</>;
   }
   if (state.page === 'activity') {
@@ -86,6 +93,7 @@ function Page({ state, model }: { state: WorkspaceState; model: ReadModel }) {
         </div>)}
       </Section>
       <Timeline timeline={a.timeline} />
+      {history && <p><Jump link={{ page: "privacy", label: "See account creation and past handles" }} /></p>}
       {a.summary.rows.some(r => r.id !== 'activity.posts') && <Section title="Posting breakdown">
         <dl>{a.summary.rows.filter(r => r.id !== 'activity.posts').map(r => <div key={r.id}>
           <dt>{r.label}</dt><dd>{r.valueText} <small>{r.statusText} {r.note}</small></dd>
@@ -135,43 +143,77 @@ function AccountHeading({ heading, time }: { heading: string; time: string }) {
 }
 
 function App() {
+  const [guided, setGuided] = useState(true);
+  const [path, setPath] = useState<AccountPath | null>(null);
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const content = useRef<HTMLElement>(null);
   const read = activeRead(state);
   const did = state.activeDid;
   const readStatus = read?.status;
-  useEffect(() => { window.scrollTo(0, 0); }, [state.page, state.mode, state.activeDid]);
-  useEffect(() => { content.current?.focus({ preventScroll: true }); }, [state.page, state.mode, readStatus]);
+  useEffect(() => { window.scrollTo(0, 0); }, [state.page, state.mode, state.activeDid, guided]);
+  useEffect(() => { content.current?.focus({ preventScroll: true }); }, [state.page, state.mode, readStatus, guided]);
 
   const start = presentStart({
     session: { status: state.session.status === 'starting' ? 'unavailable' : state.session.status, problems: state.session.problems },
     signInPending: state.signInPending, demoIds,
   });
   if (!did) return <main className="brighter-start" ref={content} tabIndex={-1}>
-    <BrighterStart model={start} onDemo={actions.enterDemo} onSignIn={handle => void actions.signIn(handle)} />
+    <LandingSite product={<BrighterStart model={start} onDemo={id => { setGuided(true); setPath(null); actions.enterDemo(id); }} onSignIn={handle => void actions.signIn(handle)} />} />
   </main>;
 
   const frame = presentFrame({ mode: state.mode, accounts: state.accounts, activeDid: did });
+  const accountLabel = frame.switcher.options.find(option => option.selected)?.label ?? did;
   const loading = !read || read.status === 'loading' ? presentLoading({ step: read?.step ?? null }) : null;
   const ended = read?.status === 'cancelled' || read?.status === 'failed' ? presentReadEnded(read) : null;
-  const navigate = (page: PageId) => actions.selectPage(page);
-  return <div className="dashboard-scene" data-landscape={state.page}><div className="wrap dashboard">
+  const navigate = (page: PageId) => { setGuided(false); actions.selectPage(page); };
+  function switchScenario(id: string) {
+    if (state.demo === id || !demoIds.some(scenario => scenario === id)) return;
+    actions.enterDemo(id);
+    actions.selectPage(state.page);
+  }
+  return <div className="dashboard-scene" data-landscape={guided ? "overview" : state.page}><div className="wrap dashboard">
     <a href="#report" className="skip">{frame.skipLinkLabel}</a>
     <header className="masthead">{frame.appName}<div className="masthead-actions"><button onClick={() => actions.leaveDemo()}>Exit demo</button></div></header>
     <div className="banner"><strong>{frame.banner.badge}</strong><span>{frame.banner.text}</span></div>
-    <div className="toolbar">
-      <nav aria-label="Dashboard">{frame.nav.map(item => <button key={item.id} aria-current={state.page === item.id ? 'page' : undefined}
-        data-landscape={item.id} onClick={() => navigate(item.id)}>{item.title}</button>)}</nav>
-      {frame.switcher.options.length > 1 && <div><label htmlFor="account-switcher">{frame.switcher.label}</label> <select id="account-switcher" value={did} onChange={e => actions.switchTo(e.target.value)}>
-        {frame.switcher.options.map(o => <option key={o.did} value={o.did}>{o.label}</option>)}</select></div>}
-    </div>
+    <div className="workbench">
+      <div className="toolbar workbench-sidebar">
+        <nav aria-label="Dashboard">
+          <button className="explore-entry" aria-current={guided ? "page" : undefined}
+            onClick={() => { setGuided(true); setPath(null); }}>Explore</button>
+          <div className="report-index" role="group" aria-labelledby="report-index-title">
+            <p id="report-index-title">Reports</p>
+            <ul>{frame.nav.map(item => <li key={item.id}>
+              <button aria-current={!guided && state.page === item.id ? 'page' : undefined}
+                data-landscape={item.id} onClick={() => { setPath(null); navigate(item.id); }}>{item.title}</button>
+            </li>)}</ul>
+          </div>
+        </nav>
+      </div>
+      <div className="workbench-content">
+        <div className="workbench-account">
+          {frame.switcher.options.length > 1 ? <div><label htmlFor="account-switcher">{frame.switcher.label}</label> <select id="account-switcher" value={did} onChange={e => actions.switchTo(e.target.value)}>
+            {frame.switcher.options.map(o => <option key={o.did} value={o.did}>{o.label}</option>)}</select></div>
+            : <div className="workspace-account-name"><span>{frame.switcher.label}</span><strong>{accountLabel}</strong></div>}
+          {state.mode === 'demo' && <div className="workspace-scenario">
+            <label htmlFor="demo-scenario">Demo scenario</label>
+            <select id="demo-scenario" value={state.demo ?? ''} onChange={e => switchScenario(e.target.value)}>
+              {start.demo.choices.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}
+            </select>
+          </div>}
+        </div>
+
     <main id="report" ref={content} tabIndex={-1}>
       {loading && <div className="state-panel"><h1>{loading.title}</h1><p role="status">{loading.stepText} {loading.progressText}</p>
         <p>{loading.note}</p><button onClick={() => actions.cancel(did)}>{loading.cancelLabel}</button></div>}
       {ended && <div className="state-panel"><h1>{ended.title}</h1><p role="status">{ended.text} {ended.problemText}</p>
         <button onClick={() => actions.readAgain(did)}>{ended.retryLabel}</button></div>}
-      {read?.status === 'done' && <div className="dashboard-page" key={state.page}><Page state={state} model={read.model} /></div>}
-    </main>
+      {read?.status === 'done' && (guided
+        ? <AccountGuide model={read.model} choose={id => { setPath(id); navigate(pathTarget(id)); }} />
+        : <div className="dashboard-page" key={state.page}>
+          {path && <ReportPath id={path} page={state.page} navigate={navigate} />}
+          <Page state={state} model={read.model} history={path === "history"} />
+        </div>)}
+    </main></div></div>
     <footer>{frame.footer.map(line => <span key={line}>{line}</span>)}</footer>
   </div></div>;
 }
