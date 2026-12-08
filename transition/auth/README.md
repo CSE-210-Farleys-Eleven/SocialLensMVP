@@ -36,7 +36,7 @@ await auth.signOut(did);                // or signOutAll()
 | `getState()` | `AuthState` | Synchronous, plain JSON, a copy. |
 | `getSession(did)` | `AuthSession \| null` | The live session, including the authenticated `fetch`. Not plain JSON. |
 | `setActive(did)` | `AuthState` | Which signed-in account the UI shows. Unknown DIDs are ignored. |
-| `signOut(did)` / `signOutAll()` | `Promise<AuthState>` | Never reject. The account is removed locally first; if revoking at the server fails, that is a warning issue. |
+| `signOut(did)` / `signOutAll()` | `Promise<AuthState>` | Never reject. The account is removed locally and subscribers are notified first, then revoking at the server is attempted. Revocation is best effort: the OAuth library does not report failures from the server's revocation endpoint (for example when offline), so these give no issue and the server-side session stays valid until it expires. A warning issue appears only if the session could not be loaded to revoke it. |
 | `subscribe(listener)` | unsubscribe function | Called on every change, including expiry and sign-out in another tab. |
 
 `createAuth(deps)` is the same service with everything injected (OAuth port, location, storage, clock);
@@ -80,6 +80,9 @@ tests use it with a fake OAuth client.
 
 * It takes full URLs like `fetch`, but **only on the account's own PDS origin**. Any other origin is
   rejected with a `TypeError` and nothing is sent, so credentials cannot leak to the AppView or elsewhere.
+  This includes paths that would resolve to another host, such as `https://<pds>//other.host/x`.
+* It never follows redirects (a redirect rejects, whatever `redirect` the caller passes).
+* A `Request` with a body is rejected with a `TypeError`; auth is read-only.
 * It stops working (rejects with a `TypeError`) once the account is signed out or its session expires,
   so a request started before sign-out cannot load data for an account that is gone.
 * If the PDS answers 401 and the session cannot be refreshed, the account is signed out and subscribers
@@ -160,12 +163,12 @@ unfixed high-severity advisory (GHSA-mrhx-c7xc-m3w5) that fails CI's `npm audit 
 
 * A real sign-in, refresh and sign-out against a real account (needs a hosted or loopback app page).
   Everything above is tested against a fake OAuth client only.
+* Detecting a session revoked at the server: after a 401 the session is checked by forcing a token
+  refresh, which should fail for a revoked session. It also depends on whether the PDS lets the browser
+  read `WWW-Authenticate`; if not, every 401 triggers the check.
 
 ## Open questions
 
-* **Accounts vs link records.** This contract makes "signed into in this browser" the only way to add an
-  account. That replaces the registry's mutual-link verification (`app.sociallens.linkedAccount`, `pending`
-  state). Needs agreement with Daniel (registry).
 * **`fetch` across boundaries.** Proposed above: registry emits `session: { did }`, the app shell attaches
   `fetch`. Needs agreement with Daniel (registry) and Ekansh (adapters).
 * **Client metadata / hosting.** Production needs a public `client-metadata.json` and a redirect URL,
