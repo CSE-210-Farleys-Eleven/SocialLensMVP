@@ -86,6 +86,16 @@ function callbackParams(href: string): URLSearchParams | null {
   return p.has('state') && (p.has('code') || p.has('error')) ? p : null;
 }
 
+/**
+ * Whether a 401 may mean the token is no longer valid, so checking the session is
+ * worth a token refresh. A readable WWW-Authenticate naming another error rules it
+ * out; a missing one (absent, or hidden by CORS) does not.
+ */
+function maybeTokenError(res: Response): boolean {
+  const challenge = res.headers.get('www-authenticate');
+  return !challenge || challenge.includes('invalid_token');
+}
+
 function withoutHash(href: string): string {
   const u = new URL(href);
   u.hash = '';
@@ -108,6 +118,10 @@ export function createAuth(deps: AuthDeps): AuthService {
   let issues: AuthIssue[] = [];
   let initPromise: Promise<AuthState> | null = null;
   const listeners = new Set<AuthListener>();
+  /** DIDs being signed out: never restore these, even though their stored session still exists. */
+  const leaving = new Set<string>();
+  let syncing: Promise<void> | null = null;
+  let syncAgain = false;
 
   // Internal helpers.
 
@@ -186,22 +200,33 @@ export function createAuth(deps: AuthDeps): AuthService {
 
   function sessionFetch(ps: PortSession): typeof fetch {
     const origin = new URL(ps.pdsUrl).origin;
+    // A fetch handed out earlier dies with its session (sign-out, expiry, re-sign-in).
+    const current = () => live.get(ps.did)?.fetch === f;
     const f: typeof fetch = async (input, init) => {
-      // A fetch handed out earlier dies with its session (sign-out, expiry, re-sign-in).
-      if (live.get(ps.did)?.fetch !== f) {
-        throw new TypeError('This account is no longer signed in.');
-      }
+      if (!current()) throw new TypeError('This account is no longer signed in.');
       const raw = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       const url = new URL(raw);
-      if (url.origin !== origin) {
+      // The library resolves the path against the PDS again, so check what that resolves to,
+      // not only the input: paths like `//other.host/x` or `/\other.host/x` leave the origin.
+      const path = url.pathname + url.search;
+      if (url.origin !== origin || new URL(path, origin).origin !== origin) {
         throw new TypeError("This session can only send requests to the account's own data server.");
       }
-      let opts = init;
+      let opts: RequestInit = { ...init };
       if (typeof input !== 'string' && !(input instanceof URL)) {
+        // Auth is read-only. Refuse a Request with a body rather than silently send it without one.
+        if (input.body !== null) throw new TypeError('This session does not send Request objects with a body.');
         opts = { method: input.method, headers: input.headers, signal: input.signal, ...init };
       }
-      const res = await ps.handle(url.pathname + url.search, opts);
-      if (res.status === 401 && live.has(ps.did) && !(await oauth.isAlive(ps.did).catch(() => true))) {
+      // Never follow redirects: the DPoP proof (and, same-origin, the token) would go wherever the server says.
+      opts.redirect = 'error';
+      const res = await ps.handle(path, opts);
+      // Signed out while the request was in flight: its data must not reach the caller.
+      if (!current()) {
+        void res.body?.cancel().catch(() => {});
+        throw new TypeError('This account is no longer signed in.');
+      }
+      if (res.status === 401 && maybeTokenError(res) && !(await oauth.isAlive(ps.did).catch(() => true)) && current()) {
         drop(ps.did, mkIssue('session-expired', 'warning', false, ps.did));
       }
       return res;
@@ -241,10 +266,12 @@ export function createAuth(deps: AuthDeps): AuthService {
 
   async function restoreInto(dids: string[], meta: Meta, found: AuthIssue[]) {
     for (const did of dids) {
-      if (live.has(did)) continue;
+      if (live.has(did) || leaving.has(did)) continue;
       try {
         const ps = await oauth.restore(did);
         if (ps.did !== did) throw new Error('session subject mismatch');
+        // Things may have changed while restoring: signed out here or in another tab, or already added.
+        if (live.has(did) || leaving.has(did) || !oauth.storedDids().includes(did)) continue;
         const m = meta.accounts.find((a) => a.did === did);
         add(ps, m?.handle ?? (await oauth.resolveHandle(did)) ?? did, m?.signedInAt ?? now().toISOString());
       } catch (err) {
@@ -306,8 +333,31 @@ export function createAuth(deps: AuthDeps): AuthService {
     return emit();
   }
 
-  /** Reconcile with sessions changed by another tab. */
-  async function sync() {
+  /**
+   * Reconcile with sessions changed by another tab. Runs one at a time: a change
+   * arriving mid-sync runs another pass afterwards, against the then-current storage.
+   */
+  function sync(): Promise<void> {
+    if (syncing) {
+      syncAgain = true;
+      return syncing;
+    }
+    syncing = (async () => {
+      try {
+        do {
+          syncAgain = false;
+          await syncOnce();
+        } while (syncAgain);
+      } catch {
+        // Not fatal: the next storage change syncs again.
+      } finally {
+        syncing = null;
+      }
+    })();
+    return syncing;
+  }
+
+  async function syncOnce() {
     const stored = new Set(oauth.storedDids());
     const gone = order.filter((d) => !stored.has(d));
     const added = [...stored].filter((d) => !live.has(d));
@@ -371,9 +421,14 @@ export function createAuth(deps: AuthDeps): AuthService {
     async signOut(did) {
       if (!live.has(did)) return snapshot();
       const found: AuthIssue[] = [];
-      // Remove locally first, so nothing can use the session while revoking.
+      // Remove locally first, so nothing can use the session while revoking, and mark it
+      // leaving so a sync during the revoke can't restore it from the still-stored session.
+      leaving.add(did);
       remove(did);
       saveMeta();
+      // Tell consumers now, so they drop this account's data without waiting for the server.
+      issues = [];
+      emit();
       try {
         await oauth.signOut(did);
       } catch (err) {
@@ -381,6 +436,7 @@ export function createAuth(deps: AuthDeps): AuthService {
         found.push({ ...c, message: 'Signed out on this device, but the server could not be told to end the session.' });
       } finally {
         oauth.forget(did);
+        leaving.delete(did);
       }
       issues = found;
       return emit();

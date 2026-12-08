@@ -37,7 +37,8 @@ export interface OAuthPort {
   /** Verified handle for a DID, or null. Never rejects. */
   resolveHandle(did: string): Promise<string | null>;
   /**
-   * Whether the session can still be used, refreshing it if needed. false only
+   * Whether the session can still be used, checked with the server by refreshing it
+   * (not from the cached token, which may be revoked before it expires). false only
    * when the server says it is revoked/expired; unknown (network) counts as true.
    */
   isAlive(did: string): Promise<boolean>;

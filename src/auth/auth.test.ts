@@ -313,8 +313,30 @@ describe('getSession and the authenticated fetch', () => {
     expect(res.status).toBe(200);
     expect(ps.handle).toHaveBeenCalledWith(
       `/xrpc/com.atproto.repo.describeRepo?repo=${encodeURIComponent(ALICE)}`,
-      { headers: { accept: 'application/json' } },
+      { headers: { accept: 'application/json' }, redirect: 'error' },
     );
+  });
+
+  it('never follows redirects, even when the caller asks to', async () => {
+    const { auth, ps } = await signedIn();
+    await auth.getSession(ALICE)!.fetch(`${PDS}/xrpc/x`, { redirect: 'follow' });
+    expect(ps.handle).toHaveBeenCalledWith('/xrpc/x', { redirect: 'error' });
+  });
+
+  it('takes method and headers from a Request without a body', async () => {
+    const { auth, ps } = await signedIn();
+    await auth.getSession(ALICE)!.fetch(new Request(`${PDS}/xrpc/x`, { headers: { accept: 'application/json' } }));
+    const [path, init] = vi.mocked(ps.handle).mock.calls[0]!;
+    expect(path).toBe('/xrpc/x');
+    expect(init).toMatchObject({ method: 'GET', redirect: 'error' });
+    expect(new Headers(init!.headers).get('accept')).toBe('application/json');
+  });
+
+  it('refuses a Request with a body and sends nothing', async () => {
+    const { auth, ps } = await signedIn();
+    const req = new Request(`${PDS}/xrpc/x`, { method: 'POST', body: '{}' });
+    await expect(auth.getSession(ALICE)!.fetch(req)).rejects.toThrow(TypeError);
+    expect(ps.handle).not.toHaveBeenCalled();
   });
 
   it('refuses any other origin and sends nothing', async () => {
@@ -324,6 +346,41 @@ describe('getSession and the authenticated fetch', () => {
       await expect(f(url), url).rejects.toThrow(TypeError);
     }
     expect(ps.handle).not.toHaveBeenCalled();
+  });
+
+  it('refuses paths that the library would resolve to another host', async () => {
+    const { auth, ps } = await signedIn();
+    const f = auth.getSession(ALICE)!.fetch;
+    for (const url of [
+      `${PDS}//evil.fixture.test/x`,
+      `${PDS}/\\evil.fixture.test/x`,
+      `${PDS}/..//evil.fixture.test/x`,
+      `${PDS}/%2e//evil.fixture.test/x`,
+      new URL(`${PDS}//evil.fixture.test/x`),
+      new Request(`${PDS}//evil.fixture.test/x`),
+    ]) {
+      await expect(f(url), String(url)).rejects.toThrow(TypeError);
+    }
+    expect(ps.handle).not.toHaveBeenCalled();
+  });
+
+  it('still allows a // inside the query string', async () => {
+    const { auth, ps } = await signedIn();
+    const res = await auth.getSession(ALICE)!.fetch(`${PDS}/xrpc/x?u=//evil.fixture.test/x`);
+    expect(res.status).toBe(200);
+    expect(ps.handle).toHaveBeenCalledWith('/xrpc/x?u=//evil.fixture.test/x', { redirect: 'error' });
+  });
+
+  it('a request in flight during sign-out rejects instead of returning its data', async () => {
+    const { auth, ps } = await signedIn();
+    let respond!: (r: Response) => void;
+    vi.mocked(ps.handle).mockImplementationOnce(() => new Promise<Response>((r) => (respond = r)));
+    const pending = auth.getSession(ALICE)!.fetch(`${PDS}/xrpc/x`);
+    await tick();
+    await auth.signOut(ALICE);
+    respond(new Response('{"data":"fixture"}'));
+    await expect(pending).rejects.toThrow('no longer signed in');
+    expect(auth.getState().status).toBe('signed-out');
   });
 
   it('signs the account out when a 401 turns out to be an expired session', async () => {
@@ -337,6 +394,27 @@ describe('getSession and the authenticated fetch', () => {
     expect(auth.getState().status).toBe('signed-out');
     expect(seen.at(-1)!.issues.map((i) => [i.code, i.did])).toEqual([['session-expired', ALICE]]);
     expect(oauth.forget).toHaveBeenCalledWith(ALICE);
+  });
+
+  it('does not check the session on a 401 whose challenge names another error', async () => {
+    const { auth, oauth, ps } = await signedIn();
+    vi.mocked(ps.handle).mockResolvedValueOnce(
+      new Response('', { status: 401, headers: { 'www-authenticate': 'DPoP error="use_dpop_nonce"' } }),
+    );
+    await auth.getSession(ALICE)!.fetch(`${PDS}/xrpc/x`);
+    expect(oauth.isAlive).not.toHaveBeenCalled();
+    expect(auth.getState().status).toBe('signed-in');
+  });
+
+  it('checks the session on a 401 with an invalid_token challenge', async () => {
+    const { auth, oauth, ps } = await signedIn();
+    vi.mocked(ps.handle).mockResolvedValueOnce(
+      new Response('', { status: 401, headers: { 'www-authenticate': 'DPoP error="invalid_token"' } }),
+    );
+    oauth.isAlive.mockResolvedValueOnce(false);
+    await auth.getSession(ALICE)!.fetch(`${PDS}/xrpc/x`);
+    expect(oauth.isAlive).toHaveBeenCalledWith(ALICE);
+    expect(auth.getState().status).toBe('signed-out');
   });
 
   it('keeps the account on a 401 when the session is still alive', async () => {
@@ -391,6 +469,20 @@ describe('accounts: switching and signing out', () => {
     expect(s.issues).toMatchObject([{ code: 'network', severity: 'warning', did: ALICE }]);
   });
 
+  it('tells subscribers the account is gone before the server answers the revoke', async () => {
+    const { auth, oauth } = await two();
+    const seen: string[][] = [];
+    auth.subscribe((s) => seen.push(s.accounts.map((a) => a.did)));
+    let finish!: () => void;
+    oauth.signOut.mockImplementationOnce(() => new Promise<void>((r) => (finish = r)));
+    const out = auth.signOut(ALICE);
+    await tick();
+    expect(seen).toEqual([[BOB]]);
+    finish();
+    await out;
+    expect(seen.at(-1)).toEqual([BOB]);
+  });
+
   it('a fetch handed out before sign-out refuses to send anything afterwards', async () => {
     const { auth, oauth } = await two();
     const old = auth.getSession(ALICE)!;
@@ -428,6 +520,86 @@ describe('accounts: switching and signing out', () => {
     await tick();
     expect(auth.getState().accounts.map((a) => [a.did, a.handle])).toEqual([[BOB, 'bob.fixture.test']]);
     expect(auth.getState().activeDid).toBe(BOB);
+  });
+});
+
+describe('races with other tabs', () => {
+  function deferred<T>() {
+    let resolve!: (v: T) => void;
+    const promise = new Promise<T>((r) => (resolve = r));
+    return { promise, resolve };
+  }
+  const settle = async () => {
+    for (let i = 0; i < 5; i++) await tick();
+  };
+
+  it('a storage change during the revoke does not bring a signed-out account back', async () => {
+    const meta = {
+      accounts: [
+        { did: ALICE, handle: 'alice.fixture.test', signedInAt: '2025-12-01T00:00:00.000Z' },
+        { did: BOB, handle: 'bob.fixture.test', signedInAt: '2025-12-02T00:00:00.000Z' },
+      ],
+      activeDid: ALICE,
+    };
+    const { auth, oauth, fireExternal } = setup({ stored: [ALICE, BOB], meta });
+    await auth.init();
+    oauth.restore.mockClear();
+    // Like the library: the stored session exists until the revoke finishes.
+    const revoke = deferred<void>();
+    oauth.signOut.mockImplementationOnce(async (did: string) => {
+      await revoke.promise;
+      oauth.stored.delete(did);
+    });
+    const out = auth.signOut(ALICE);
+    fireExternal();
+    await settle();
+    revoke.resolve();
+    const s = await out;
+    await settle();
+    expect(oauth.restore).not.toHaveBeenCalledWith(ALICE);
+    expect(s.accounts.map((a) => a.did)).toEqual([BOB]);
+    expect(auth.getState().accounts.map((a) => a.did)).toEqual([BOB]);
+    expect(auth.getSession(ALICE)).toBeNull();
+  });
+
+  it('overlapping syncs restore an account once and keep its fetch working', async () => {
+    const { auth, oauth, fireExternal } = setup({ stored: [ALICE] });
+    await auth.init();
+    oauth.stored.add(BOB);
+    const restoring = deferred<void>();
+    const bob = portSession(BOB);
+    oauth.restore.mockImplementationOnce(async () => {
+      await restoring.promise;
+      return bob;
+    });
+    fireExternal();
+    fireExternal();
+    restoring.resolve();
+    await settle();
+    expect(oauth.restore.mock.calls.filter(([d]) => d === BOB)).toHaveLength(1);
+    const f = auth.getSession(BOB)!.fetch;
+    fireExternal();
+    await settle();
+    await expect(f(`${PDS}/xrpc/x`)).resolves.toBeInstanceOf(Response);
+  });
+
+  it('an account removed in another tab while it was being restored stays removed', async () => {
+    const { auth, oauth, fireExternal } = setup({ stored: [ALICE] });
+    await auth.init();
+    oauth.stored.add(BOB);
+    const restoring = deferred<void>();
+    oauth.restore.mockImplementationOnce(async (did: string) => {
+      await restoring.promise;
+      return portSession(did);
+    });
+    fireExternal();
+    await tick();
+    oauth.stored.delete(BOB);
+    fireExternal();
+    restoring.resolve();
+    await settle();
+    expect(auth.getState().accounts.map((a) => a.did)).toEqual([ALICE]);
+    expect(auth.getSession(BOB)).toBeNull();
   });
 });
 

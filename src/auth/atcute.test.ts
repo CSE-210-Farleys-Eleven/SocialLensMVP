@@ -7,7 +7,16 @@ import {
   ResolverError,
   TokenRefreshError,
 } from '@atcute/oauth-browser-client';
+import {
+  ActorResolutionError,
+  DidNotFoundError,
+  FailedDocumentResolutionError,
+  FailedHandleResolutionError,
+} from '@atcute/identity-resolver';
 import { classifyError, loopbackClientId } from './atcute';
+
+/** What LocalActorResolver throws: the real error as `cause`. */
+const wrap = (cause: unknown) => new ActorResolutionError('failed to resolve handle', { cause });
 
 const did = 'did:plc:fixture-alice' as ConstructorParameters<typeof TokenRefreshError>[0];
 
@@ -32,6 +41,12 @@ describe('classifyError', () => {
     ['timeout', named('TimeoutError'), 'sign-in', 'timeout'],
     ['storage blocked', named('SecurityError'), 'restore', 'storage-unavailable'],
     ['issuer mismatch (TypeError from the library)', new TypeError('issuer mismatch; got x'), 'callback', 'callback-failed'],
+    ['handle not found, as the resolver wraps it', wrap(new DidNotFoundError('nobody.fixture.test')), 'sign-in', 'resolution-failed'],
+    ['offline, as the resolver wraps it', wrap(new FailedHandleResolutionError('alice.fixture.test', { cause: new TypeError('Failed to fetch') })), 'sign-in', 'network'],
+    ['timeout, as the resolver wraps it', wrap(new FailedDocumentResolutionError('did:plc:fixture-alice', { cause: named('TimeoutError') })), 'sign-in', 'timeout'],
+    ['resolver wrapper around something unknown', wrap(new Error('weird')), 'sign-in', 'resolution-failed'],
+    ['missing PDS endpoint (wrapper, no cause)', new ActorResolutionError('missing pds endpoint'), 'sign-in', 'resolution-failed'],
+    ['DID document fetch failed', new FailedDocumentResolutionError('did:plc:fixture-alice'), 'restore', 'resolution-failed'],
     ['anything else', 'weird', 'request', 'unexpected'],
   ] as const)('%s -> %s', (_label, err, phase, code) => {
     expect(classifyError(err, phase).code).toBe(code);

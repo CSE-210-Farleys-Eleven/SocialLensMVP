@@ -56,8 +56,21 @@ export function loopbackClientId(redirectUri: string, scope: string): string {
   return `http://localhost?redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scope)}`;
 }
 
+/** Resolver errors that wrap the real cause, e.g. ActorResolutionError -> FailedHandleResolutionError -> TypeError. */
+const RESOLVER_WRAPPERS = /^(ActorResolutionError|FailedHandleResolutionError|FailedDocumentResolutionError)$/;
+
 /** Map an error from the library, the resolver or fetch to an issue code. Exported for tests. */
 export function classifyError(err: unknown, phase: Phase): { code: AuthIssueCode; retryable: boolean } {
+  // Classify a wrapped resolver error by its cause, so being offline stays `network` (retryable)
+  // instead of `unexpected`. A cause that says nothing more is still a failed resolution.
+  let inner = err;
+  for (let i = 0; i < 5 && inner instanceof Error && RESOLVER_WRAPPERS.test(inner.name) && inner.cause !== undefined; i++) {
+    inner = inner.cause;
+  }
+  if (inner !== err) {
+    const c = classifyError(inner, phase);
+    return c.code === 'unexpected' ? { code: 'resolution-failed', retryable: false } : c;
+  }
   if (err instanceof AuthorizationError) {
     return err.error === 'access_denied'
       ? { code: 'cancelled', retryable: true }
@@ -79,7 +92,7 @@ export function classifyError(err: unknown, phase: Phase): { code: AuthIssueCode
       return { code: 'storage-unavailable', retryable: false };
     }
     // Identity-resolver errors (handle/DID document lookups).
-    if (/HandleResolution|DidDocumentResolution|DidNotFound|DocumentNotFound|UnsupportedDidMethod|ImproperDid|AmbiguousHandle|InvalidResolvedHandle/.test(
+    if (/ActorResolution|HandleResolution|DocumentResolution|DidResolution|DidNotFound|DocumentNotFound|UnsupportedDidMethod|ImproperDid|AmbiguousHandle|InvalidResolvedHandle/.test(
       err.name,
     )) {
       return { code: 'resolution-failed', retryable: false };
@@ -185,7 +198,9 @@ export function createAtcutePort(config: AtcuteConfig): OAuthPort {
     async isAlive(did) {
       try {
         ready();
-        await getSession(did as SessionDid);
+        // Called after a 401. The cached token has usually not expired yet, so a plain
+        // getSession would return it and miss a revocation; force a refresh instead.
+        await getSession(did as SessionDid, { noCache: true });
         return true;
       } catch (err) {
         return !(err instanceof TokenRefreshError);
