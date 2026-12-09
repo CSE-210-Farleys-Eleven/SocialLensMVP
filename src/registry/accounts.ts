@@ -87,9 +87,14 @@ function safeOrigin(raw: unknown): string | null {
 // ---------- AT Protocol reads (public, no credentials) ----------
 
 async function getCollections(pdsUrl: string, did: string, net: Net): Promise<string[]> {
+  const what = "the account's data server";
   const url = xrpc(pdsUrl, 'com.atproto.repo.describeRepo', { repo: did });
-  const r = await getJSON<{ collections?: string[] }>(url, "the account's data server", net);
-  return r.collections ?? [];
+  const body = await getJSON<unknown>(url, what, net);
+  const collections = typeof body === 'object' && body !== null ? (body as { collections?: unknown }).collections : undefined;
+  if (!Array.isArray(collections) || !collections.every((c): c is string => typeof c === 'string')) {
+    throw new IssueError('bad-response', `${what} sent an invalid list of collections`, false);
+  }
+  return collections;
 }
 
 // ---------- building adapter requests ----------
@@ -121,7 +126,9 @@ function buildRequest(
  */
 export async function loadAccounts(auth: AuthInput, opts: LoadOptions = {}): Promise<AccountsRegistryOutput> {
   const now = opts.now ?? (() => new Date());
-  const net: Net = { f: opts.fetch ?? globalThis.fetch, signal: opts.signal };
+  // before
+  //const net: Net = { f: opts.fetch ?? globalThis.fetch, signal: opts.signal };
+  const net: Net = { f: opts.fetch ?? ((...args) => globalThis.fetch(...args)), signal: opts.signal };
   const start = now();
   const issues: Issue[] = [];
   const { info } = auth;
@@ -153,7 +160,7 @@ export async function loadAccounts(auth: AuthInput, opts: LoadOptions = {}): Pro
     apps,
     request: buildRequest(
       // pdsUrl must be an https origin: send the checked origin, or leave it out if unsafe
-      { did: info.did, handle: info.handle, ...(pdsUrl ? { pdsUrl } : {}) },
+      { did: info.did, ...(info.handle.startsWith('did:') ? {} : { handle: info.handle }), ...(pdsUrl ? { pdsUrl } : {}) },
       collections ? collectionsToRequest(apps) : undefined,
       { did: info.did, ...(auth.fetch ? { fetch: auth.fetch } : {}) },
       opts.adapterOptions,
