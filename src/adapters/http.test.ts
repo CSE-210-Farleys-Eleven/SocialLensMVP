@@ -142,6 +142,16 @@ describe('safeServiceOrigin', () => {
   it('rejects overlong hostnames', () => {
     expect(safeServiceOrigin('https://' + 'a'.repeat(300) + '.example.com', strict)).toBeNull();
   });
+  it('applies the 253-character limit without counting one final dot', () => {
+    const host253 = ['a'.repeat(63), 'b'.repeat(63), 'c'.repeat(63), 'd'.repeat(56), 'test'].join('.');
+    const host254 = ['a'.repeat(63), 'b'.repeat(63), 'c'.repeat(63), 'd'.repeat(57), 'test'].join('.');
+    expect(host253).toHaveLength(253);
+    expect(host254).toHaveLength(254);
+    expect(safeServiceOrigin(`https://${host253}`, strict)).toBe(`https://${host253}`);
+    expect(safeServiceOrigin(`https://${host253}.`, strict)).toBe(`https://${host253}.`);
+    expect(safeServiceOrigin(`https://${host254}`, strict)).toBeNull();
+    expect(safeServiceOrigin(`https://${host254}.`, strict)).toBeNull();
+  });
   it('rejects non-strings', () => {
     expect(safeServiceOrigin(null, strict)).toBeNull();
     expect(safeServiceOrigin(42, strict)).toBeNull();
