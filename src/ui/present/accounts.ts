@@ -6,7 +6,7 @@
  * Nothing on this page is a link: technical ids and server addresses are `code`, shown as text.
  */
 import type { Problem, ReadModel, ServerRole } from '../ports/read-model';
-import { coverageSentence, LIST_UNREAD } from './derive/coverage';
+import { coverageSentence, LIST_UNREAD, NO_RECORDS } from './derive/coverage';
 import { formatUtcDateTime } from './format';
 import type { SectionHelp } from './view';
 import { collectionWords, countWords, readProblemText } from './words';
@@ -107,7 +107,7 @@ function accountView(read: ReadModel): AccountsAccountView {
           reasonText: words.reasonText,
         };
       }),
-      emptyText: !listed ? LIST_UNREAD : read.collections.length === 0 ? 'There were no records to read.' : null,
+      emptyText: !listed ? LIST_UNREAD : read.collections.length === 0 ? NO_RECORDS : null,
     },
     problems: {
       help: PROBLEMS_HELP,
