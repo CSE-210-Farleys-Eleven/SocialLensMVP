@@ -192,3 +192,111 @@ describe('workspace actions: demo, page and scope (T5b)', () => {
     expect(JSON.parse(JSON.stringify(state()))).toEqual(state());
   });
 });
+
+/** A session whose start/signIn/signOut resolve only when the test says so. */
+function slowSession(initial: SessionSnapshot, signInResult: Problem | null = null) {
+  const inner = fakeSession(initial, signInResult);
+  const pending: (() => void)[] = [];
+  let subscribed = 0;
+  const later = <T>(value: () => Promise<T>) =>
+    new Promise<T>((resolve) => pending.push(() => void value().then(resolve)));
+  const session = {
+    ...inner,
+    start: () => later(() => inner.start()),
+    signIn: (h: string) => later(() => inner.signIn(h)),
+    signOut: (d: string) => later(() => inner.signOut(d)),
+    subscribe: (l: (s: SessionSnapshot) => void) => {
+      subscribed += 1;
+      return inner.subscribe(l);
+    },
+  };
+  return {
+    session,
+    inner,
+    subscribed: () => subscribed,
+    /** Resolve every call made so far, in order. */
+    async release() {
+      for (const p of pending.splice(0)) p();
+      await flush();
+    },
+  };
+}
+
+function slowSetup(initial: SessionSnapshot, signInResult: Problem | null = null) {
+  const store = createWorkspaceStore();
+  const slow = slowSession(initial, signInResult);
+  const live = fakeLoader();
+  const demo = fakeLoader();
+  const actions = createWorkspaceActions({ store, session: slow.session, loader: live, demo: { accounts: demoAccounts, loader: demo } });
+  return { store, slow, live, actions, state: () => store.getState() };
+}
+
+describe('workspace actions: dispose while a session call is pending (PR #22 review, Dec 9)', () => {
+  it('start() that resolves after dispose() changes nothing, subscribes to nothing and reads nothing', async () => {
+    const { actions, slow, live, state } = slowSetup(signedIn([alex]));
+    const before = state();
+    const started = actions.start();
+    actions.dispose();
+    await slow.release();
+    await started;
+    expect(state()).toBe(before);
+    expect(slow.subscribed()).toBe(0);
+    expect(live.reads).toHaveLength(0);
+    slow.inner.emit(signedIn([alex, work])); // a later session change must not reach the store either
+    expect(state()).toBe(before);
+  });
+
+  it('signOut() that resolves after dispose() changes nothing and starts no read', async () => {
+    const { actions, slow, live, state } = slowSetup(signedIn([alex, work]));
+    const started = actions.start();
+    await slow.release();
+    await started;
+    live.last(alex.did).finish({ kind: 'done', model: A });
+    await flush();
+    const readsBefore = live.reads.length;
+    const before = state();
+    const out = actions.signOut(alex.did);
+    actions.dispose();
+    await slow.release();
+    await out;
+    expect(state()).toBe(before);
+    expect(live.reads).toHaveLength(readsBefore);
+  });
+
+  it('a failed signIn() that resolves after dispose() is not shown', async () => {
+    const problem: Problem = { severity: 'error', code: 'invalid-handle', where: null, detail: 'x', retryable: true };
+    const { actions, slow, state } = slowSetup(signedOut(), problem);
+    const started = actions.start();
+    await slow.release();
+    await started;
+    const attempt = actions.signIn('alex.fixture.test');
+    actions.dispose();
+    await slow.release();
+    await attempt;
+    expect(state().session.problems).toEqual([]);
+  });
+
+  it('start -> dispose -> start (a remount) works: one subscription, one read, later changes still arrive', async () => {
+    const { actions, slow, live, state } = slowSetup(signedIn([alex]));
+    const first = actions.start();
+    actions.dispose();
+    const second = actions.start();
+    await slow.release();
+    await Promise.all([first, second]);
+    expect(slow.subscribed()).toBe(1);
+    expect(live.reads.map((r) => r.did)).toEqual([alex.did]);
+    expect(state()).toMatchObject({ session: { status: 'signed-in' }, activeDid: alex.did });
+    slow.inner.emit(signedIn([alex, work]));
+    expect(state().accounts.map((a) => a.did)).toEqual([alex.did, work.did]);
+  });
+
+  it('no read starts through any action after dispose()', async () => {
+    const { actions, live } = setup(signedIn([alex]));
+    await actions.start();
+    const n = live.reads.length;
+    actions.dispose();
+    actions.readAgain(alex.did);
+    actions.enterDemo('complete');
+    expect(live.reads).toHaveLength(n);
+  });
+});

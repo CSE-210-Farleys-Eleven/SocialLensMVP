@@ -22,6 +22,7 @@ export function createReadController(deps: { loader: LoaderPort; store: Workspac
   const { loader, store } = deps;
   const running = new Map<string, { requestId: number; abort: AbortController }>();
   let lastRequestId = 0;
+  let closed = false;
 
   const stop = (did: string) => {
     const read = running.get(did);
@@ -39,6 +40,7 @@ export function createReadController(deps: { loader: LoaderPort; store: Workspac
 
   return {
     start(did) {
+      if (closed) return; // disposed: never start a read again
       if (!store.getState().accounts.some((a) => a.did === did)) return; // self-only
       stop(did);
       const requestId = ++lastRequestId;
@@ -63,6 +65,7 @@ export function createReadController(deps: { loader: LoaderPort; store: Workspac
     },
 
     dispose() {
+      closed = true;
       unsubscribe();
       for (const did of [...running.keys()]) stop(did);
     },

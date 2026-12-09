@@ -35,7 +35,10 @@ export interface WorkspaceActions {
   leaveDemo(): void;
   selectPage(page: PageId): void;
   selectScope(scope: Scope): void;
-  /** Stop listening and abort running reads. */
+  /**
+   * Stop listening and abort running reads. Session results that arrive afterwards are ignored and
+   * no new read starts until start() is called again (which makes an unmount/remount safe).
+   */
   dispose(): void;
 }
 
@@ -45,7 +48,15 @@ export function createWorkspaceActions(deps: WorkspaceDeps): WorkspaceActions {
   const routingLoader: LoaderPort = {
     load: (did, signal, onStep) => (store.getState().mode === 'demo' ? deps.demo.loader : deps.loader).load(did, signal, onStep),
   };
-  const reads = createReadController({ loader: routingLoader, store });
+  let reads = createReadController({ loader: routingLoader, store });
+  let readsDisposed = false;
+
+  /**
+   * Bumped by dispose(). A session call compares the generation it started in with the current one
+   * after its await, so a result that arrives after dispose() changes nothing (PR #22 review). A
+   * later start() works again, so an unmount/remount (React StrictMode) is safe.
+   */
+  let generation = 0;
 
   /** Start a read for the account on screen if it has none yet. */
   const readActiveIfNeeded = () => {
@@ -57,7 +68,13 @@ export function createWorkspaceActions(deps: WorkspaceDeps): WorkspaceActions {
 
   return {
     async start() {
+      if (readsDisposed) {
+        reads = createReadController({ loader: routingLoader, store });
+        readsDisposed = false;
+      }
+      const mine = generation;
       const snapshot = await session.start();
+      if (mine !== generation) return; // disposed while waiting
       store.dispatch({ type: 'session-changed', snapshot });
       unsubscribe ??= session.subscribe((next) => {
         store.dispatch({ type: 'session-changed', snapshot: next });
@@ -68,13 +85,17 @@ export function createWorkspaceActions(deps: WorkspaceDeps): WorkspaceActions {
 
     async signIn(handle) {
       store.dispatch({ type: 'sign-in-started' });
+      const mine = generation;
       const problem = await session.signIn(handle);
+      if (mine !== generation) return; // disposed while waiting
       // null: the page is navigating to the provider; it stays pending until then.
       if (problem) store.dispatch({ type: 'sign-in-failed', problem });
     },
 
     async signOut(did) {
+      const mine = generation;
       const snapshot = await session.signOut(did);
+      if (mine !== generation) return; // disposed while waiting
       store.dispatch({ type: 'session-changed', snapshot });
       if (store.getState().mode === 'live') readActiveIfNeeded();
     },
@@ -102,9 +123,11 @@ export function createWorkspaceActions(deps: WorkspaceDeps): WorkspaceActions {
     selectScope: (scope) => store.dispatch({ type: 'scope-selected', scope }),
 
     dispose() {
+      generation += 1;
       unsubscribe?.();
       unsubscribe = null;
       reads.dispose();
+      readsDisposed = true;
     },
   };
 }
