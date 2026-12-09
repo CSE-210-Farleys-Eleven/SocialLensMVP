@@ -5,6 +5,7 @@
  *   start(did)   stops any running read for that account, then starts a new one (US-4.5)
  *   cancel(did)  shows "cancelled" at once and aborts the read (US-4.2)
  *   sign-out     reads for accounts no longer signed in are aborted automatically (US-3.3)
+ *   scenario     reads the store stops tracking (e.g. a demo scenario switch) are aborted too
  *
  * Every event carries its request id; the reducer drops events from anything but the current read.
  */
@@ -32,10 +33,19 @@ export function createReadController(deps: { loader: LoaderPort; store: Workspac
     return read;
   };
 
-  // Abort reads for accounts that are no longer signed in.
+  // Abort every running read the store no longer tracks as the current one for its account:
+  // accounts that signed out, and reads of an outgoing demo scenario (entering or leaving the demo
+  // resets the store's reads), including accounts the next scenario shares (PR #22 review).
+  // Order-independent: start() dispatches 'read-started' before the store calls this listener, so a
+  // read that just started is already current and is never stopped here.
   const unsubscribe = store.subscribe(() => {
-    const signedIn = new Set(store.getState().accounts.map((a) => a.did));
-    for (const did of [...running.keys()]) if (!signedIn.has(did)) stop(did);
+    const { accounts, reads } = store.getState();
+    const signedIn = new Set(accounts.map((a) => a.did));
+    for (const [did, read] of [...running]) {
+      const tracked = reads[did];
+      const current = tracked?.status === 'loading' && tracked.requestId === read.requestId;
+      if (!signedIn.has(did) || !current) stop(did);
+    }
   });
 
   return {

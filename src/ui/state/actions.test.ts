@@ -300,3 +300,61 @@ describe('workspace actions: dispose while a session call is pending (PR #22 rev
     expect(live.reads).toHaveLength(n);
   });
 });
+
+describe('workspace actions: reads of an outgoing demo scenario (PR #22 review, Dec 9)', () => {
+  /** Two scenarios that share both accounts, as a renderer's scenario picker can produce. */
+  function sharedSetup() {
+    const store = createWorkspaceStore();
+    const live = fakeLoader();
+    const demo = fakeLoader({ racy: true }); // ignores aborts unless the controller acts, so the test is not vacuous
+    const accounts = (id: string) => (id === 'first' ? [alex, work] : id === 'second' ? [alex, work] : []);
+    const actions = createWorkspaceActions({ store, session: fakeSession(signedOut()), loader: live, demo: { accounts, loader: demo } });
+    return { store, demo, actions, state: () => store.getState() };
+  }
+
+  it('switching scenario aborts a still-running read of a shared account that is not on screen', async () => {
+    const { actions, demo, state } = sharedSetup();
+    await actions.start();
+    actions.enterDemo('first');
+    actions.switchTo(work.did); // starts work's read; alex's is still running too
+    actions.switchTo(alex.did);
+    const oldWork = demo.last(work.did);
+    expect(oldWork.signal.aborted).toBe(false);
+    actions.enterDemo('second');
+    expect(oldWork.signal.aborted).toBe(true);
+    // the new scenario's read is live and nothing shows "cancelled"
+    expect(demo.last(alex.did).signal.aborted).toBe(false);
+    expect(state().reads).toEqual({ [alex.did]: { status: 'loading', requestId: expect.any(Number), step: null } });
+  });
+
+  it('re-entering the same scenario also stops its old reads', async () => {
+    const { actions, demo } = sharedSetup();
+    await actions.start();
+    actions.enterDemo('first');
+    actions.switchTo(work.did);
+    const oldWork = demo.last(work.did);
+    actions.enterDemo('first');
+    expect(oldWork.signal.aborted).toBe(true);
+  });
+
+  it('a late result from the outgoing scenario never reaches the new one', async () => {
+    const { actions, demo, state } = sharedSetup();
+    await actions.start();
+    actions.enterDemo('first');
+    actions.switchTo(work.did);
+    const oldWork = demo.last(work.did);
+    actions.enterDemo('second');
+    oldWork.finish({ kind: 'done', model: B }); // racy loader: the result arrives anyway
+    await flush();
+    expect(state().reads[work.did]).toBeUndefined();
+  });
+
+  it('leaving the demo aborts every running demo read', async () => {
+    const { actions, demo } = sharedSetup();
+    await actions.start();
+    actions.enterDemo('first');
+    actions.switchTo(work.did);
+    actions.leaveDemo();
+    expect(demo.reads.every((r) => r.signal.aborted)).toBe(true);
+  });
+});
