@@ -1,5 +1,5 @@
 // Offline tests for loadAccounts over a fake network. Run with: npm test
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { appIdOf, buildRegistry, collectionsToRequest, loadAccounts, lookupApp } from "./index";
 import type { AuthInput } from "./contract";
 
@@ -140,6 +140,67 @@ describe('loadAccounts: cancelled', async () => {
 
   it('reports aborted instead of hanging', () => {
     expect(out.issues[0]?.code).toBe('aborted');
+  });
+});
+
+describe('loadAccounts: handle is the DID', async () => {
+  const input = auth();
+  input.info.handle = SELF; // auth falls back to the DID when it has no verified handle
+  const out = await loadAccounts(input, { fetch: fakeFetch, now: CLOCK });
+
+  it('leaves the handle out of the request subject', () => {
+    expect(out.accounts[0]?.request.subject).toEqual({ did: SELF, pdsUrl: PDS });
+  });
+});
+
+describe('loadAccounts: default fetch (no opts.fetch)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('calls the global fetch without rebinding `this`, like a browser requires', async () => {
+    // Browsers throw "Illegal invocation" if fetch is called with any `this` other than the global.
+    vi.stubGlobal('fetch', function (this: unknown, url: string) {
+      if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+      const body = routes[url];
+      return Promise.resolve(
+        body ? new Response(JSON.stringify(body), { status: 200 }) : new Response('{}', { status: 404 }),
+      );
+    });
+    const out = await loadAccounts(auth(), { now: CLOCK });
+    expect(out.issues).toEqual([]);
+    expect(out.complete).toBe(true);
+    expect(out.accounts[0]?.request.collections).toEqual(['app.bsky.feed.like', 'app.bsky.feed.post']);
+  });
+});
+
+describe('loadAccounts: invalid describeRepo responses', () => {
+  const respondWith = (body: string) => (async () => new Response(body, { status: 200 })) as typeof fetch;
+
+  it.each([
+    ['collections is a number', '{"collections": 42}'],
+    ['collections is an object', '{"collections": {}}'],
+    ['collections contains null', '{"collections": [null]}'],
+    ['collections contains a number', '{"collections": [42]}'],
+    ['collections is null', '{"collections": null}'],
+    ['collections is missing', '{}'],
+    ['body is not an object', '42'],
+    ['body is null', 'null'],
+  ])('%s: reports bad-response, omits collections, is incomplete', async (_name, body) => {
+    const out = await loadAccounts(auth(), { fetch: respondWith(body), now: CLOCK });
+    expect(out.issues).toHaveLength(1);
+    expect(out.issues[0]?.code).toBe('bad-response');
+    expect(out.issues[0]?.retryable).toBe(false);
+    expect(out.accounts[0]?.apps).toEqual([]);
+    expect(out.accounts[0]?.request.collections).toBeUndefined();
+    expect(out.complete).toBe(false);
+  });
+
+  it('accepts an empty list as a real, complete answer', async () => {
+    const out = await loadAccounts(auth(), { fetch: respondWith('{"collections": []}'), now: CLOCK });
+    expect(out.issues).toEqual([]);
+    expect(out.accounts[0]?.request.collections).toEqual([]);
+    expect(out.complete).toBe(true);
   });
 });
 
