@@ -12,7 +12,8 @@
     "check": "tsc --noEmit && node scripts/check-boundaries.mjs && vitest run",
     "smoke": "tsx scripts/live-smoke.ts",
     "build:browser": "node scripts/build-browser-bundle.mjs",
-    "test:browser": "node scripts/build-browser-bundle.mjs && playwright test"
+    "test:browser": "node scripts/build-browser-bundle.mjs && playwright test",
+    "test:app": "npm --prefix web run build && npm --prefix web run build:e2e && playwright test -c playwright.app.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

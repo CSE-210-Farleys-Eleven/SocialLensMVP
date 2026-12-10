@@ -4,60 +4,30 @@
 import { describe, expect, it } from 'vitest';
 import { collect } from '../../src/adapters';
 import { analyze } from '../../src/analytics';
-import { createAuth, type AuthStorage, type OAuthPort, type PortSession } from '../../src/auth';
 import { normalize } from '../../src/normalize';
 import { loadAccounts } from '../../src/registry';
 import { activeRead, presentOverview } from '../../src/ui';
 import { composeApp } from '../../web/src/shell/compose';
 import { typical, twoAccounts } from '../support/accounts';
-import { APPVIEW_ORIGIN, PLC_ORIGIN, createFakeNetwork, sessionFor, type FakeNetworkSpec } from '../support/fake-network';
+import { createFakeAuth, memorySessions, memoryStorage } from '../support/fake-oauth';
+import { APPVIEW_ORIGIN, PLC_ORIGIN, createFakeNetwork, type FakeNetworkSpec } from '../support/fake-network';
 
 const APP = 'http://127.0.0.1:5173/';
 const NOW = new Date('2026-01-01T00:00:00.000Z');
 
-function memoryStorage(): AuthStorage {
-  const data = new Map<string, string>();
-  return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v), removeItem: (k) => void data.delete(k) };
-}
-
 /** The app as the browser entry composes it, on a fake network and a fake OAuth library. */
 function setup(spec: FakeNetworkSpec, opts: { href?: string; stored?: string[]; callbackDid?: string } = {}) {
   const network = createFakeNetwork(spec);
-  const stored = new Set(opts.stored ?? []);
-  const portSession = (did: string): PortSession => {
-    const session = sessionFor(network, did);
-    return {
-      did,
-      pdsUrl: session.info.pdsUrl,
-      authServer: 'https://auth.fixture.test',
-      scopes: ['atproto'],
-      handle: (pathAndQuery, init) => session.fetch(session.info.pdsUrl + pathAndQuery, init),
-    };
-  };
-  const oauth: OAuthPort = {
-    authorizationUrl: async (id) => `https://auth.fixture.test/authorize?for=${encodeURIComponent(id)}`,
-    finalize: async () => {
-      const did = opts.callbackDid ?? spec.accounts[0]!.did;
-      stored.add(did);
-      return portSession(did);
-    },
-    restore: async (did) => {
-      if (!stored.has(did)) throw new Error('gone');
-      return portSession(did);
-    },
-    storedDids: () => [...stored],
-    resolveHandle: async (did) => spec.accounts.find((a) => a.did === did)?.handle ?? null,
-    isAlive: async (did) => stored.has(did),
-    signOut: async (did) => void stored.delete(did),
-    forget: (did) => void stored.delete(did),
-    classify: () => ({ code: 'session-expired', retryable: false }),
-  };
+  const sessions = memorySessions(opts.stored);
   const location = { current: opts.href ?? APP, assigned: [] as string[] };
   let external: (() => void) | null = null;
-  const auth = createAuth({
-    oauth,
+  const auth = createFakeAuth({
+    network,
+    sessions,
     storage: memoryStorage(),
     location: { href: () => location.current, replace: (u) => void (location.current = u), assign: (u) => void location.assigned.push(u) },
+    authorizationUrl: (id) => `https://auth.fixture.test/authorize?for=${encodeURIComponent(id)}`,
+    accountFor: () => opts.callbackDid ?? spec.accounts[0]!.did,
     now: () => NOW,
     watchExternal: (cb) => ((external = cb), () => void (external = null)),
   });
@@ -73,6 +43,7 @@ function setup(spec: FakeNetworkSpec, opts: { href?: string; stored?: string[]; 
       now: () => NOW,
     },
   });
+  const stored = { has: (did: string) => sessions.list().includes(did), delete: (did: string) => sessions.delete(did) };
   return { app, network, location, stored, fireExternal: () => external?.() };
 }
 

@@ -6,9 +6,12 @@ import react from '@vitejs/plugin-react';
 // an error instead of a silent move to another one.
 const local = { host: '127.0.0.1', port: 5173, strictPort: true };
 
-export default defineConfig({
+// `--mode e2e` builds the browser-test entry (test.html, fake sign-in and network) into its own
+// folder. The normal build has index.html only, so nothing from the test entry can ship.
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
   base: './',
   server: { ...local, fs: { allow: [searchForWorkspaceRoot('..')] } },
   preview: local,
-});
+  build: mode === 'e2e' ? { outDir: 'dist-e2e', rollupOptions: { input: ['index.html', 'test.html'] } } : {},
+}));
