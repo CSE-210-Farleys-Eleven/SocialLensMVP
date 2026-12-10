@@ -280,3 +280,40 @@ describe('pipeline.read: never rejects', () => {
     expect(outcome).toMatchObject({ kind: 'done', read: { analytics, issues: [] } });
   });
 });
+
+describe('pipeline.read: never rejects, even when a dependency breaks its own contract', () => {
+  it.each([undefined, null, {}, { accounts: 'nope' }])('a malformed registry output (%j) is a crashed stage', async (bad) => {
+    const { deps, stages } = fakes({ loadAccounts: async () => bad as never });
+    const outcome = await createPipeline(deps).read(session);
+    expect(stages()).toEqual([]);
+    expect(outcome).toMatchObject({ kind: 'done', read: { registry: null, adapters: null, issues: [{ code: 'stage-crashed', stage: 'accounts' }] } });
+  });
+
+  it('a throwing clock does not reject', async () => {
+    const { deps } = fakes({ now: () => { throw new Error('clock'); } });
+    const outcome = await createPipeline(deps).read(session);
+    expect(outcome.kind).toBe('done');
+    expect(outcome.kind === 'done' && Number.isFinite(Date.parse(outcome.read.startedAt))).toBe(true);
+    expect(outcome.kind === 'done' && Number.isFinite(Date.parse(outcome.read.finishedAt))).toBe(true);
+  });
+
+  it('a missing session does not reject', async () => {
+    const { deps, stages } = fakes();
+    const outcome = await createPipeline(deps).read(null as never);
+    expect(stages()).toEqual([]);
+    expect(outcome).toMatchObject({ kind: 'done', read: { did: '', adapters: null, issues: [{ code: 'stage-crashed', stage: 'accounts' }] } });
+  });
+
+  it('analytics resolving nothing at all is reported as unavailable', async () => {
+    const { deps } = fakes({ analyze: async () => undefined as never });
+    const outcome = await createPipeline(deps).read(session);
+    expect(outcome).toMatchObject({ kind: 'done', read: { analytics: null, issues: [{ code: 'analysis-unavailable' }] } });
+    expect(outcome.kind === 'done' && outcome.read.analytics).toBeNull();
+  });
+
+  it('a missing account cannot be fixed by retrying', async () => {
+    const { deps } = fakes({ loadAccounts: async () => ({ ...registryOutput, accounts: [] }) });
+    const outcome = await createPipeline(deps).read(session);
+    expect(outcome).toMatchObject({ kind: 'done', read: { issues: [{ code: 'account-missing', retryable: false }] } });
+  });
+});

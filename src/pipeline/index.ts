@@ -15,6 +15,7 @@ import {
   type PipelineStepId,
   type RegistrySummary,
 } from './contract';
+import type { AdapterRequest } from '../adapters/contract';
 import type { AccountsRegistryOutput } from '../registry/contract';
 
 export * from './contract';
@@ -49,7 +50,15 @@ function summarize(output: AccountsRegistryOutput, did: string): RegistrySummary
 }
 
 export function createPipeline(deps: PipelineDeps): Pipeline {
-  const now = deps.now ?? (() => new Date());
+  /** The injected clock, or the system's when it is missing or throws. */
+  const timestamp = (): string => {
+    try {
+      if (deps.now) return deps.now().toISOString();
+    } catch {
+      // fall through
+    }
+    return new Date().toISOString();
+  };
 
   return {
     async read(session, opts = {}): Promise<PipelineOutcome> {
@@ -65,8 +74,8 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
 
       const read: PipelineRead = {
         schemaVersion: PIPELINE_SCHEMA_VERSION,
-        did: session.info.did,
-        startedAt: now().toISOString(),
+        did: typeof session?.info?.did === 'string' ? session.info.did : '',
+        startedAt: timestamp(),
         finishedAt: '',
         registry: null,
         adapters: null,
@@ -74,7 +83,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
         endpoints: { ...deps.endpoints },
         issues: [],
       };
-      const done = (): PipelineOutcome => ({ kind: 'done', read: { ...read, finishedAt: now().toISOString() } });
+      const done = (): PipelineOutcome => ({ kind: 'done', read: { ...read, finishedAt: timestamp() } });
       /** Options every network stage takes, leaving out what was not injected. */
       const shared = {
         ...(deps.fetch ? { fetch: deps.fetch } : {}),
@@ -82,78 +91,68 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
         ...(signal ? { signal } : {}),
       };
 
-      // 1. accounts: which collections to read, and the ready-made request.
-      if (cancelled()) return { kind: 'cancelled' };
-      announce('accounts');
-      let registry: AccountsRegistryOutput;
+      // Each stage runs inside its own try, including the handling of what it returned, so a
+      // dependency that breaks its contract (throws, or returns the wrong shape) becomes an issue.
+      let stage: PipelineStepId = 'accounts';
       try {
-        registry = await deps.loadAccounts(session, {
+        // 1. accounts: which collections to read, and the ready-made request.
+        if (cancelled()) return { kind: 'cancelled' };
+        if (read.did === '') throw new Error('no session'); // nothing may be read without an account
+        announce(stage);
+        const registry = await deps.loadAccounts(session, {
           ...shared,
           ...(deps.adapterOptions ? { adapterOptions: deps.adapterOptions } : {}),
         });
+        if (cancelled()) return { kind: 'cancelled' };
+        const request: AdapterRequest | undefined = registry.accounts.find((a) => a.did === read.did)?.request;
+        read.registry = summarize(registry, read.did);
+        if (!request) {
+          read.issues.push({
+            source: 'pipeline',
+            code: 'account-missing',
+            stage,
+            severity: 'error',
+            message: 'The signed-in account was not found, so nothing was read.',
+            retryable: false,
+          });
+          return done();
+        }
+
+        // 2. reading: the network.
+        stage = 'reading';
+        announce(stage);
+        read.adapters = (await deps.collect(request, { context: { ...shared, endpoints: { ...deps.endpoints } } })) ?? null;
+        if (cancelled()) return { kind: 'cancelled' };
+        if (read.adapters === null) throw new Error('no adapter result');
+
+        // 3. organising.
+        stage = 'organising';
+        announce(stage);
+        const normalized = deps.normalize(read.adapters);
+        if (cancelled()) return { kind: 'cancelled' };
+
+        // 4. calculating.
+        stage = 'calculating';
+        announce(stage);
+        read.analytics = (await deps.analyze(normalized, signal)) ?? null;
+        if (cancelled()) return { kind: 'cancelled' };
+        if (read.analytics === null) {
+          read.issues.push({
+            source: 'pipeline',
+            code: 'analysis-unavailable',
+            stage,
+            severity: 'warning',
+            message: 'The summary could not be calculated. What was read is still shown.',
+            retryable: true,
+          });
+        }
+        return done();
       } catch {
         if (cancelled()) return { kind: 'cancelled' };
-        read.issues.push(crashed('accounts'));
+        if (stage === 'accounts') read.registry = null;
+        read.issues.push(crashed(stage));
         return done();
       }
-      if (cancelled()) return { kind: 'cancelled' };
-      read.registry = summarize(registry, session.info.did);
-      const request = registry.accounts.find((a) => a.did === session.info.did)?.request;
-      if (!request) {
-        read.issues.push({
-          source: 'pipeline',
-          code: 'account-missing',
-          stage: 'accounts',
-          severity: 'error',
-          message: 'The signed-in account was not found, so nothing was read.',
-          retryable: true,
-        });
-        return done();
-      }
-
-      // 2. reading: the network.
-      announce('reading');
-      try {
-        read.adapters = await deps.collect(request, { context: { ...shared, endpoints: { ...deps.endpoints } } });
-      } catch {
-        if (cancelled()) return { kind: 'cancelled' };
-        read.issues.push(crashed('reading'));
-        return done();
-      }
-      if (cancelled()) return { kind: 'cancelled' };
-
-      // 3. organising.
-      announce('organising');
-      let normalized;
-      try {
-        normalized = deps.normalize(read.adapters);
-      } catch {
-        read.issues.push(crashed('organising'));
-        return done();
-      }
-      if (cancelled()) return { kind: 'cancelled' };
-
-      // 4. calculating.
-      announce('calculating');
-      try {
-        read.analytics = await deps.analyze(normalized, signal);
-      } catch {
-        if (cancelled()) return { kind: 'cancelled' };
-        read.issues.push(crashed('calculating'));
-        return done();
-      }
-      if (cancelled()) return { kind: 'cancelled' };
-      if (read.analytics === null) {
-        read.issues.push({
-          source: 'pipeline',
-          code: 'analysis-unavailable',
-          stage: 'calculating',
-          severity: 'warning',
-          message: 'The summary could not be calculated. What was read is still shown.',
-          retryable: true,
-        });
-      }
-      return done();
     },
   };
 }
