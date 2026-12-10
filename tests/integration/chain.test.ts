@@ -8,6 +8,8 @@ import { analyze } from '../../src/analytics';
 import { normalize } from '../../src/normalize';
 import { createPipeline } from '../../src/pipeline';
 import { loadAccounts } from '../../src/registry';
+import { empty, typical } from '../support/accounts';
+import { APPVIEW_ORIGIN, PLC_ORIGIN, createFakeNetwork, sessionFor, type FakeNetworkSpec } from '../support/fake-network';
 import {
   createLoaderPort,
   presentAccounts,
@@ -188,8 +190,8 @@ describe('whole chain: cancel', () => {
     expect(outcome).toEqual({ kind: 'cancelled' });
     const total = run.publicCalls.length + run.sessionCalls.length;
     expect(atCancel).toBe(4);
-    // A full read makes 14 requests. Requests already in flight may finish; no new stage starts.
-    expect(total).toBeLessThan(14);
+    // A full read makes 14 requests. This one stops at the request where it was cancelled.
+    expect(total).toBe(4);
     expect(run.steps.map((s) => s.id)).not.toContain('organising');
   });
 
@@ -199,5 +201,51 @@ describe('whole chain: cancel', () => {
     const run = app('typical');
     expect(await run.load(controller.signal)).toEqual({ kind: 'cancelled' });
     expect(run.publicCalls.length + run.sessionCalls.length).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The same chain on the account generator (tests/support), for cases the adapters' fixtures
+// cannot express.
+// ---------------------------------------------------------------------------
+
+async function readGenerated(spec: FakeNetworkSpec): Promise<LoadOutcome> {
+  const network = createFakeNetwork(spec);
+  const did = spec.accounts[0]!.did;
+  const session = sessionFor(network, did);
+  const pipeline = createPipeline({
+    loadAccounts,
+    collect: (request, opts) => collect(request, { ...opts, context: { ...opts?.context, sleep: async () => {} } }),
+    normalize,
+    analyze,
+    endpoints: { plcDirectory: PLC_ORIGIN, appView: APPVIEW_ORIGIN },
+    fetch: network.fetch,
+    now: () => new Date(FIXTURE_NOW),
+  });
+  return createLoaderPort({ pipeline, getSession: () => session }).load(did, new AbortController().signal, () => {});
+}
+
+describe('whole chain: the account directory is down but the data server answers (US-4.4)', () => {
+  // Found by the Checkpoint 1 review: the same outage must not give a dashboard for one account
+  // and a Failed screen for another just because the second has nothing SocialLens counts.
+  const plcDown = (spec: FakeNetworkSpec): FakeNetworkSpec => ({ ...spec, failures: { ...spec.failures, plcDown: true } });
+
+  it('a typical account still shows what was read', async () => {
+    const reads = done(await readGenerated(plcDown(typical)));
+    expect(presentOverview(reads).accounts[0]!.records.totalText).toBe('136 public records');
+    expect(words(presentAccounts(reads).accounts[0])).not.toContain('No problems were reported.');
+  });
+
+  it('an empty account is still a finished read', async () => {
+    const reads = done(await readGenerated(plcDown(empty)));
+    expect(presentOverview(reads).accounts[0]!.coverage.text).toBe('There were no records to read.');
+  });
+
+  it('an account with only records SocialLens does not read is a finished read, and is not called empty', async () => {
+    const account = { ...empty.accounts[0]!, collections: { 'pub.leaflet.document': 3 } };
+    const reads = done(await readGenerated(plcDown({ ...empty, accounts: [account] })));
+    const records = presentOverview(reads).accounts[0]!.records;
+    expect(records.totalText).toBe('Not counted');
+    expect(words(presentPrivacy(reads).accounts[0]).join(' | ')).toContain('pub.leaflet.document');
   });
 });

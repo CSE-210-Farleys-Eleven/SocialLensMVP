@@ -3,6 +3,10 @@
  * public servers a read uses. Pure: the environment and the page origin are passed in, so this
  * file has no Vite or browser dependency and is tested from tests/integration/.
  *
+ * Known limit: a hosted (non-loopback) origin with no VITE_OAUTH_CLIENT_ID still gets a loopback
+ * client id, which a sign-in server will refuse. Hosting is not set up yet; when it is, this
+ * should fail loudly instead.
+ *
  * Local use needs no setting: AT Protocol OAuth accepts a "loopback" client with no hosted
  * metadata, as long as sign-in returns to 127.0.0.1. A hosted site sets the two VITE_OAUTH values.
  */

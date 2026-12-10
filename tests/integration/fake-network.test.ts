@@ -159,7 +159,7 @@ describe('things the fixtures cannot do', () => {
     await expect(net.fetch('https://plc.directory/x', { signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' });
   });
 
-  it('collect over a slow network still completes, and the adapters timeout cuts a slower one', async () => {
+  it('collect over a slow network still completes', async () => {
     const net = createFakeNetwork({ ...accounts.typical, latencyMs: 5 });
     const { result } = await runChain(net.fetch, sessionFor(net, accounts.typical.accounts[0]!.did));
     expect(result.complete).toBe(true);
