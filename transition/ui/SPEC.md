@@ -19,7 +19,7 @@ Replaces the bottom-up plan in `tasks/plan.md`. The contract in [`README.md`](RE
 2. The demo uses **live Bluesky sign-in**. Synthetic demo mode stays, for reviewers without an account and for tests.
 3. The renderer is **React + Vite**. Adding these dependencies needs the team's OK ([AGENTS.md](../../AGENTS.md)).
 4. The Overview gives **balanced** weight to "what's public about me" and "what I've done".
-5. The UI side owns the **composition root**: the one place that wires auth → registry → adapters → normalize → analytics into the UI (Open Question 1).
+5. ~~The UI side owns the composition root.~~ **Changed 2026-12-09:** the read chain (registry → adapters → normalize → analytics) is its own module, [`pipeline`](../pipeline/README.md); the UI consumes it through a translator like any other supplier. `web/src/shell/` only hands the real modules to the pipeline and the pipeline and auth to the UI's ports.
 6. **Several signed-in accounts are the normal case.** One account is just the smallest case. The demo shows one account at a time with a switcher; a combined "All accounts" view is a Should.
 7. The tool is self-only, read-only and stores nothing, and unknown is never shown as 0 (AGENTS.md). Not restated in every story.
 
@@ -346,7 +346,7 @@ The live loader runs, per account: `registry.loadAccounts(session)` → `adapter
 
 | # | Gap | Who | Needed by | Proposal |
 |---|---|---|---|---|
-| G-1 | No owner for the composition root | team | all live stories | UI owns it in `web/` (Assumption 5) |
+| G-1 | No owner for the composition root | team | all live stories | Closed 2026-12-09: the chain is the `pipeline` module; the entry wiring is `web/src/shell/` (Assumption 5) |
 | G-2 | `collect()` has no progress callback | adapters | US-4.1 | Progress per step only (4 steps). Per-collection progress is Later |
 | G-3 | OAuth client metadata for a non-loopback demo URL | auth | US-2 | Demo on `http://127.0.0.1:<port>` (loopback client), unless it must be hosted |
 | G-4 | Per-record dates and observations for likes, follows, blocks and lists | nobody | US-6.5 | Must-level US-6 uses coverage counts only. Dated observations need a privacy module (owner to be decided) |

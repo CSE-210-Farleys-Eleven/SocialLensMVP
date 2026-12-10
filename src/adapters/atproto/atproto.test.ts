@@ -176,6 +176,35 @@ describe('readRepo', () => {
     expect(Math.min(...created(newest).map(Date.parse))).toBeGreaterThan(Math.max(...created(oldest).map(Date.parse)));
   });
 
+  it('asks for newest first the way a real PDS understands it: no reverse flag; reverse=true only for oldest first', async () => {
+    // com.atproto.repo.listRecords returns the NEWEST records first by default, and reverse=true
+    // returns the oldest first. Checked against the live server on 2026-12-09/10 with the public
+    // @bsky.app account: the default gave posts from December 2026, reverse=true gave April 2023.
+    const listCalls = (fx: ReturnType<typeof createFixtureFetch>) =>
+      fx.calls.filter((u) => u.includes('com.atproto.repo.listRecords')).map((u) => new URL(u).searchParams.get('reverse'));
+
+    const newest = createFixtureFetch();
+    await run(newest, { collections: ['app.bsky.feed.post'] });
+    expect(listCalls(newest).length).toBeGreaterThan(0);
+    expect(listCalls(newest).every((reverse) => reverse === null)).toBe(true);
+
+    const oldest = createFixtureFetch();
+    await run(oldest, { collections: ['app.bsky.feed.post'], options: { order: 'oldest-first' } });
+    expect(listCalls(oldest).every((reverse) => reverse === 'true')).toBe(true);
+  });
+
+  it('the fixture network orders records like a real PDS', async () => {
+    const fx = createFixtureFetch();
+    const stored = fx.dataset.collections['app.bsky.feed.post']!; // repo order: oldest first
+    const list = async (extra: string) => {
+      const res = await fx.fetch(`${FIXTURE_PDS}/xrpc/com.atproto.repo.listRecords?repo=${FIXTURE_DID}&collection=app.bsky.feed.post&limit=2${extra}`);
+      return ((await res.json()) as { records: { uri: string }[] }).records.map((r) => r.uri);
+    };
+    const uri = (i: number) => stored[i]!.uri;
+    expect(await list('')).toEqual([uri(stored.length - 1), uri(stored.length - 2)]); // default: newest first
+    expect(await list('&reverse=true')).toEqual([uri(0), uri(1)]); // reverse: oldest first
+  });
+
   it('reads only registry-requested collections and skips describeRepo', async () => {
     const fx = createFixtureFetch();
     const r = await run(fx, { collections: ['app.bsky.graph.block', 'app.bsky.graph.block', 'site.standard.document'] });

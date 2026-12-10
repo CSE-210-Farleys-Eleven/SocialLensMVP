@@ -194,3 +194,28 @@ describe('screens: page-wide rules', () => {
     for (const vm of all()) expect(JSON.parse(JSON.stringify(vm))).toEqual(vm);
   });
 });
+
+describe('presentStart: while the session is still starting', () => {
+  // On a normal load this lasts milliseconds; when coming back from the sign-in server it lasts
+  // until the sign-in is completed, and must not claim sign-in is unavailable or invite a second one.
+  const starting = presentStart({ session: { status: 'starting', problems: [] }, signInPending: false, demoIds: [] }).signIn;
+
+  it('holds the form and says what is happening', () => {
+    expect(starting.disabled).toBe(true);
+    expect(starting.buttonLabel).toBe('Checking your sign-in…');
+  });
+
+  it('does not say sign-in is unavailable', () => {
+    expect(starting.unavailableText).toBeNull();
+    expect(starting.problemText).toBeNull();
+  });
+});
+
+describe('presentFrame: the way out', () => {
+  const accounts = [{ did: 'did:plc:fixturea', handle: 'a.fixture.test' }];
+
+  it('a live account offers Sign out; a demo offers Leave demo', () => {
+    expect(presentFrame({ mode: 'live', accounts, activeDid: accounts[0]!.did }).leave).toEqual({ label: 'Sign out' });
+    expect(presentFrame({ mode: 'demo', accounts, activeDid: accounts[0]!.did }).leave).toEqual({ label: 'Leave demo' });
+  });
+});

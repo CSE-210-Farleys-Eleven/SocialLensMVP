@@ -54,6 +54,8 @@ export { appsFromRegistry } from './sources/registry';
 export type { RegistryInput } from './sources/registry';
 export { fromAnalytics } from './sources/analytics';
 export type { AnalyticsInput } from './sources/analytics';
+export { assembleRead, createLoaderPort } from './sources/pipeline';
+export type { LoaderPortDeps } from './sources/pipeline';
 
 // Demo data.
 export { SAMPLE_READS } from './samples';

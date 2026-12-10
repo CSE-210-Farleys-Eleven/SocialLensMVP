@@ -1,3 +1,4 @@
 dist/
 node_modules/
 artifacts/
+dist-e2e/

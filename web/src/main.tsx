@@ -5,8 +5,7 @@ import {
   activeRead, presentStart, presentFrame, presentLoading, presentReadEnded,
   presentOverview, presentPrivacy, presentActivity, presentEngagement, presentAccounts,
 } from '../../src/ui';
-import type { ActivityAccountView, PageId, PageLink, ReadModel, WorkspaceState } from '../../src/ui';
-import { actions, demoIds, store } from './shell/demo';
+import type { ActivityAccountView, PageId, PageLink, ReadModel, WorkspaceActions, WorkspaceState, WorkspaceStore } from '../../src/ui';
 import { BrighterStart } from './BrighterStart';
 import { Result, Section, Status, Table } from './dashboard-components';
 import { LandingSite } from './LandingSite';
@@ -14,6 +13,11 @@ import { AccountGuide, ReportPath, pathTarget } from './AccountGuide';
 import type { AccountPath } from './AccountGuide';
 import './style.css';
 import './demo-scenario.css';
+
+// The composed app (live, or the test entry's). Set once by mount(), before the first render.
+let actions!: WorkspaceActions;
+let store!: WorkspaceStore;
+let demoIds: string[] = [];
 
 function Jump({ link }: { link: PageLink }) {
   return <button className="text-button" type="button" onClick={() => actions.selectPage(link.page)}>{link.label} →</button>;
@@ -130,7 +134,8 @@ function Page({ state, model, history }: { state: WorkspaceState; model: ReadMod
     <Section title="Servers contacted" help={a.servers.help}>{a.servers.emptyText ?? <dl>{a.servers.rows.map(r =>
       <div key={r.code}><dt>{r.name}</dt><dd><code>{r.code}</code></dd></div>)}</dl>}</Section>
     <div className="actions"><button onClick={() => actions.readAgain(a.did)}>{a.actions.readAgain}</button>
-      </div>
+      <button onClick={() => (state.mode === 'demo' ? actions.leaveDemo() : void actions.signOut(a.did))}>{a.actions.leave}</button>
+      <p className="muted">{a.actions.leaveNote}</p></div>
   </article>)}</>;
 }
 
@@ -154,7 +159,7 @@ function App() {
   useEffect(() => { content.current?.focus({ preventScroll: true }); }, [state.page, state.mode, readStatus, guided]);
 
   const start = presentStart({
-    session: { status: state.session.status === 'starting' ? 'unavailable' : state.session.status, problems: state.session.problems },
+    session: { status: state.session.status, problems: state.session.problems },
     signInPending: state.signInPending, demoIds,
   });
   if (!did) return <main className="brighter-start" ref={content} tabIndex={-1}>
@@ -173,7 +178,7 @@ function App() {
   }
   return <div className="dashboard-scene" data-landscape={guided ? "overview" : state.page}><div className="wrap dashboard">
     <a href="#report" className="skip">{frame.skipLinkLabel}</a>
-    <header className="masthead">{frame.appName}<div className="masthead-actions"><button onClick={() => actions.leaveDemo()}>Exit demo</button></div></header>
+    <header className="masthead">{frame.appName}<div className="masthead-actions"><button onClick={() => (state.mode === 'demo' ? actions.leaveDemo() : void actions.signOut(did))}>{frame.leave.label}</button></div></header>
     <div className="banner"><strong>{frame.banner.badge}</strong><span>{frame.banner.text}</span></div>
     <div className="workbench">
       <div className="toolbar workbench-sidebar">
@@ -218,5 +223,9 @@ function App() {
   </div></div>;
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
-void actions.start();
+/** Render the app and start its session (which completes a pending sign-in and begins the first read). */
+export function mount(app: { actions: WorkspaceActions; store: WorkspaceStore; demoIds: string[] }) {
+  ({ actions, store, demoIds } = app);
+  createRoot(document.getElementById('root')!).render(<App />);
+  void actions.start();
+}

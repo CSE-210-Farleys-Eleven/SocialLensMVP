@@ -105,6 +105,22 @@ describe('Overview: honesty (US-5.2, US-5.3, US-11)', () => {
     });
   });
 
+  it('US-11.1 records that exist but were not read are never worded as none', () => {
+    // An account whose only records belong to an app SocialLens does not read (found by the
+    // Checkpoint 1 review with live-shaped data): the repository is not empty.
+    const base = sample('empty')[0]!;
+    const unreadOnly: ReadModel = {
+      ...base,
+      collectionTotal: { value: 1, status: 'complete', reason: null },
+      collections: [{ nsid: 'pub.leaflet.document', appId: 'pub.leaflet', appName: 'Leaflet', analysed: false, count: { value: null, status: 'not-available', reason: 'not-read' } }],
+    };
+    const records = presentOverview([unreadOnly]).accounts[0]!.records;
+    expect(records.totalText).toBe('Not counted');
+    expect(records.statusText).toBe('Not read');
+    expect(records.reasonText).toBe('Your repository has records from apps SocialLens does not read yet. See What’s public for details.');
+    expect(records.totalText).not.toContain('No public records');
+  });
+
   it('US-11.1 confirmed empty reads as none, not unknown', () => {
     const v = one('empty');
     expect(v.records).toMatchObject({ totalText: 'No public records yet', statusText: '', top: [] });

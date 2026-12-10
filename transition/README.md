@@ -5,5 +5,10 @@ One folder per module describing its inputs and outputs, so teams can work indep
 
 | Module | Folder | Status |
 |---|---|---|
+| auth | [auth/](auth/README.md) | contract + implementation done |
+| registry | [registry/](registry/README.md) | contract + implementation done |
 | adapters | [adapters/](adapters/README.md) | contract + implementation done |
-| auth, accounts, registry, normalize, analytics, ui | add your own folder | pending |
+| normalize | [normalize/](normalize/README.md) | contract + implementation done |
+| analytics | [analytics/](analytics/README.md) | contract + implementation done |
+| pipeline | [pipeline/](pipeline/README.md) | contract + implementation done |
+| ui | [ui/](ui/README.md) | contract + implementation done |
