@@ -6,6 +6,10 @@
  * contract without this module noticing. Each line below fails the type check as soon as a
  * supplier's real output stops being acceptable as the translator's input.
  *
+ * Limit: the check is one-way. It catches a field the UI reads being removed, renamed or retyped.
+ * It does not catch a supplier adding a value to something the UI types loosely (a new issue code
+ * where the UI says `string`): the UI then shows its generic wording for it.
+ *
  * If a line here stops compiling: the supplier's contract changed. Update that one translator
  * (and its input type) to follow; nothing else in the UI should need to change.
  */

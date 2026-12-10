@@ -233,6 +233,45 @@ describe('assembleRead: a read that failed completely (US-4.3)', () => {
     expect(outcome.kind).toBe('failed');
   });
 
+  it('an error elsewhere does not fail a read whose repository was read and simply has nothing to count (US-4.4)', () => {
+    // Found by the Checkpoint 1 review: the account directory is down, the data server answered.
+    const directoryDown = readError({ source: 'atproto', message: 'DID document: server error 503.' });
+    // As the real chain reports it: with no post collection read, analytics cannot state a post count.
+    const noPosts: AnalyticsResult = {
+      ...analytics(),
+      activity: { status: 'unknown', postCount: null, originals: 0, replies: 0, unknownReplyStatus: 0, undatedPosts: 0, byUtcDay: [] },
+      coverage: { posts: [], engagement: [] },
+    };
+    const emptyAccount = assembleRead(
+      read({ registry: registry({ accounts: [{ ...registry().accounts[0]!, apps: [] }] }), adapters: adapters({ issues: [directoryDown], coverage: [], complete: false }), analytics: noPosts }),
+    );
+    expect(emptyAccount.kind).toBe('done');
+
+    const unreadAppsOnly = assembleRead(
+      read({
+        registry: registry({ accounts: [{ ...registry().accounts[0]!, apps: [{ id: 'pub.leaflet', name: 'Leaflet', supported: false, collections: ['pub.leaflet.document'] }] }] }),
+        adapters: adapters({ issues: [directoryDown], coverage: [], complete: false }),
+        analytics: noPosts,
+      }),
+    );
+    expect(unreadAppsOnly.kind).toBe('done');
+    expect(model(unreadAppsOnly).problems.map((p) => p.detail)).toEqual(['DID document: server error 503.']);
+  });
+
+  it('the first ERROR is the stated reason, not an earlier warning', () => {
+    const outcome = assembleRead(
+      read({
+        adapters: adapters({
+          issues: [readError({ severity: 'warning', message: 'a warning' }), readError({ message: 'the error' })],
+          coverage: [cov('app.bsky.feed.post', 0, false, 'error'), cov('app.bsky.feed.like', 0, false, 'error')],
+          complete: false,
+        }),
+        analytics: null,
+      }),
+    );
+    expect(outcome).toMatchObject({ kind: 'failed', problem: { detail: 'the error' } });
+  });
+
   it('warnings alone never fail a read', () => {
     const outcome = assembleRead(
       read({ adapters: adapters({ issues: [readError({ severity: 'warning' })], coverage: [] }), analytics: null }),
@@ -251,6 +290,13 @@ describe('assembleRead: a read that failed completely (US-4.3)', () => {
       kind: 'failed',
       problem: { severity: 'error', code: 'stage-crashed', where: null, detail: 'Reading your public data stopped unexpectedly.', retryable: true },
     });
+  });
+
+  it('adapters that never ran: the reason is the first error, not an earlier warning', () => {
+    const outcome = assembleRead(
+      read({ adapters: null, analytics: null, issues: [pipelineIssue({ severity: 'warning', message: 'w' }), pipelineIssue({ message: 'e' })] }),
+    );
+    expect(outcome).toMatchObject({ kind: 'failed', problem: { detail: 'e' } });
   });
 
   it('adapters that never ran and no stated reason still give a failure', () => {
@@ -302,6 +348,14 @@ describe('createLoaderPort', () => {
     expect(reads).toEqual([]);
     // The read-failed screen has words for it.
     expect(readProblemText({ code: 'session-expired', detail: '' })).toBe('Your session ended. Sign in again to continue.');
+  });
+
+  it('a session for a different account is never used (self-only)', async () => {
+    const other: PipelineSession = { ...session, info: { ...session.info, did: 'did:plc:fixtureother0000000000001' } };
+    const { port, reads } = loader({ kind: 'done', read: read() }, { [DID]: other });
+    const outcome = await port.load(DID, new AbortController().signal, () => {});
+    expect(outcome).toMatchObject({ kind: 'failed', problem: { code: 'session-expired' } });
+    expect(reads).toEqual([]);
   });
 
   it('a cancelled pipeline read is cancelled', async () => {

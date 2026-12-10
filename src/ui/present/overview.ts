@@ -123,6 +123,18 @@ function recordsView(read: ReadModel): OverviewRecordsView {
       return { id: c.nsid, name: collectionWords(c.nsid).name, code: c.nsid, valueText: words.valueText, statusText: words.statusText };
     });
 
+  // Records exist, but only from apps SocialLens does not read: that is not "none" (US-11.1).
+  if (counted.length === 0 && read.collections.length > 0) {
+    return {
+      help: RECORDS_HELP,
+      totalText: 'Not counted',
+      statusText: 'Not read',
+      reasonText: 'Your repository has records from apps SocialLens does not read yet. See What’s public for details.',
+      top,
+      link,
+    };
+  }
+
   if (allComplete) {
     return {
       help: RECORDS_HELP,

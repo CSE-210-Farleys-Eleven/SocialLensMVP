@@ -37,9 +37,11 @@ function fromPipelineIssue(issue: PipelineIssue): Problem {
 /**
  * One read of one account, from what the pipeline's stages returned.
  *
- * `failed` when there is nothing to show: the adapters did not run, their result is unusable
- * (no account, or a different account), or a read error left every count unknown (US-4.3).
- * Otherwise `done`, with whatever is missing labelled as such (US-4.4).
+ * `failed` when reading itself failed and left nothing to show (US-4.3): the adapters did not run,
+ * their result is unusable (no account, or a different account), or there is a read error and
+ * either the repository could not be listed or every collection SocialLens tried came back unknown.
+ * Otherwise `done`, with whatever is missing labelled as such (US-4.4). Having nothing to count is
+ * not a failure: an empty repository, or one with only apps SocialLens does not read, is a read.
  */
 export function assembleRead(read: PipelineRead): LoadOutcome {
   const own = read.issues.map(fromPipelineIssue);
@@ -62,10 +64,18 @@ export function assembleRead(read: PipelineRead): LoadOutcome {
   };
 
   const firstError = readProblems.find((p) => p.severity === 'error');
-  const nothingKnown = model.collections.every((c) => c.count.value === null) && (posting === null || posting.posts.value === null);
-  if (firstError && nothingKnown) return { kind: 'failed', problem: firstError };
+  if (firstError && readingFailed(model)) return { kind: 'failed', problem: firstError };
 
   return { kind: 'done', model };
+}
+
+/** Evidence that the read itself failed, as opposed to there being nothing to count. */
+function readingFailed(model: ReadModel): boolean {
+  const tried = model.collections.filter((c) => c.count.reason !== 'not-read');
+  const somethingRead = tried.some((c) => c.count.value !== null);
+  if (somethingRead) return false;
+  const listUnknown = model.collectionTotal.value === null;
+  return listUnknown || tried.length > 0;
 }
 
 export interface LoaderPortDeps {
