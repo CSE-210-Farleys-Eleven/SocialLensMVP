@@ -116,6 +116,7 @@ export const UNKNOWN_APP_NAME = 'An app SocialLens does not recognise';
 const UI_PROBLEM_WORDS: Record<string, string> = {
   'session-mismatch': 'The data read belongs to a different account, so it was not shown.',
   'not-found': 'The account could not be found.',
+  'session-expired': 'Your session ended. Sign in again to continue.',
   'analysis-failed': reasonWords('analysis-failed', null),
 };
 

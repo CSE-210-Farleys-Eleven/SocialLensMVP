@@ -34,9 +34,14 @@ The UI defines what it needs in its own terms. **Suppliers never see these types
 | auth | signed-in accounts, active account, issues; the auth service | `snapshotFromAuth`, `createSessionPort(service)` | local input type from PR #23 @ `0dc1ab9`; swapped on merge |
 | registry | apps per account (names, supported, collections), issues | `appsFromRegistry(output, did)` | local input type from PR #21 @ `cb667aa`; swapped on merge |
 | analytics | activity summary, engagement totals and denominators, coverage | `fromAnalytics(result)` | local input type from PR #20 @ `a49eda8`; swapped on merge |
-| normalize | — | none: the loader passes its output to analytics | — |
+| normalize | — | none: the pipeline passes its output to analytics | — |
+| pipeline | one read's outputs from registry, adapters and analytics; its own issues | `assembleRead(read)`, `createLoaderPort({ pipeline, getSession })` | wired: real contract types |
 
 Until a supplier is wired in, its part of the `ReadModel` is `null`, and pages say "Not available" with the reason, never 0.
+
+**Who decides that a read failed.** The [pipeline](../pipeline/README.md) runs the modules and reports what each returned; it judges nothing. `assembleRead` makes the call the pages need: a read is shown as **failed** when the adapters did not run, their result is about no account or a different account, or a read error left every count unknown. Anything else is a dashboard with the gaps labelled.
+
+**Drift guard.** `src/ui/sources/drift-guard.ts` fails the type check when a supplier's real contract type stops being accepted by its translator's input type.
 
 **If you change your module's output:** only that one translator in `src/ui/sources/` changes. Please mention the ui module in your PR so the translator can follow.
 
