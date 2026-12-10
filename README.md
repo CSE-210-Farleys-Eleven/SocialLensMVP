@@ -7,20 +7,23 @@ SocialLens (CSE 210, Group 11): a browser-first dashboard that reads a person's 
 Data flows one way through independent modules in `src/`:
 
 ```
-auth ──► accounts / registry ──► adapters ──► normalize ──► analytics ──► ui
+auth ──► pipeline ( registry ──► adapters ──► normalize ──► analytics ) ──► ui ──► web/
 ```
 
 | Module | Role |
 |---|---|
 | `auth` | Sign-in and sessions |
-| `accounts`, `registry` | Linked accounts (by DID); which apps and collections are supported |
+| `registry` | The signed-in account's apps and collections, and which are supported |
 | `adapters` | Read the network: AT Protocol repo and identity, Bluesky engagement counts, offline fixtures |
 | `normalize` | App-specific records to one shared model |
 | `analytics` | Activity and engagement calculations |
-| `ui` | Views and components |
-| `shared` | Types, errors, helpers, config |
+| `pipeline` | Runs registry → adapters → normalize → analytics for one signed-in account and returns what each produced |
+| `ui` | What every page says, and the app's state (framework-free) |
+| `web/` | The app itself: React pages and the entry that connects auth, the pipeline and the ui (not a module) |
 
-Modules talk only through the contracts in [`transition/`](transition/README.md). Currently implemented: `adapters`.
+Modules talk only through the contracts in [`transition/`](transition/README.md), and none calls another: each receives what it needs as arguments. The `pipeline` module runs the chain, and `web/src/shell/` is the one place that hands the real modules to it. All modules above are implemented.
+
+Not implemented: privacy observations (no module supplies them, so that section says "Not available").
 
 ## Run
 
@@ -29,6 +32,16 @@ npm install
 npm run check      # type check, module-boundary check, tests (no network)
 npm run smoke      # optional: live read-only read of the public @bsky.app account
 ```
+
+The app:
+
+```
+npm --prefix web install
+npm --prefix web run dev   # http://127.0.0.1:5173 (sign-in needs this exact address, not localhost)
+npm run test:app           # whole-app browser tests on fake accounts (builds web/ first)
+```
+
+Sign-in works locally with no setup. Tests never use a real account: `tests/` holds a fake network and fake sign-in server, and every fake identity is `did:plc:fixture…` / `*.fixture.test`.
 
 ## Contributing
 

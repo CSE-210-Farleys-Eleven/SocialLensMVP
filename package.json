@@ -2,7 +2,7 @@
   "name": "sociallens-mvp",
   "version": "0.1.0",
   "private": true,
-  "description": "SocialLens MVP (CSE 210, Group 11). This repo currently holds the adapters module.",
+  "description": "SocialLens MVP (CSE 210, Group 11): a browser-only, read-only view of your own public Bluesky data.",
   "type": "module",
   "scripts": {
     "typecheck": "tsc --noEmit",
