@@ -53,8 +53,9 @@ describe('web/ architecture', () => {
   it('shell/ imports modules only through their public entry, never their internals', () => {
     const violations = files
       .filter(inShell)
-      .flatMap((f) => moduleImports(f).filter((m) => m.includes('/') && !/^analytics\/worker(\.ts)?$/.test(m)).map((m) => `${relative(ROOT, f)} imports src/${m}`));
-    // analytics/worker is the one documented deep import: Vite builds it as the Worker file.
+      .flatMap((f) => moduleImports(f).filter((m) => m.includes('/') && m !== 'analytics/worker-client').map((m) => `${relative(ROOT, f)} imports src/${m}`));
+    // analytics/worker-client is the one documented exception: analytics' contract gives it to the
+    // app entry (analyzeInWorker), and analytics' index does not re-export it.
     expect(violations).toEqual([]);
   });
 });

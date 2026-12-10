@@ -28,6 +28,17 @@ function ownRoot(origin: string): string {
   return `${url.origin}/`;
 }
 
+/**
+ * Where to move a page that was opened as `localhost`: the same address on 127.0.0.1, or null
+ * when it is fine where it is. Sign-in and saved sessions only work on the 127.0.0.1 address.
+ */
+export function loopbackAddress(href: string): string | null {
+  const url = new URL(href);
+  if (url.hostname !== 'localhost') return null;
+  url.hostname = '127.0.0.1';
+  return url.href;
+}
+
 export function resolveConfig(env: Env, origin: string): AppConfig {
   const redirectUri = text(env.VITE_OAUTH_REDIRECT_URI) ?? ownRoot(origin);
   return {

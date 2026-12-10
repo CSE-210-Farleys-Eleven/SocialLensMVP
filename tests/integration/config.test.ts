@@ -1,6 +1,6 @@
 // The app's sign-in configuration: loopback defaults for local use, overridable for a hosted site.
 import { describe, expect, it } from 'vitest';
-import { resolveConfig } from '../../web/src/shell/config';
+import { loopbackAddress, resolveConfig } from '../../web/src/shell/config';
 
 describe('resolveConfig', () => {
   it('defaults to a loopback client that returns to the page it was opened on', () => {
@@ -37,5 +37,17 @@ describe('resolveConfig', () => {
     expect(resolveConfig({}, 'http://127.0.0.1:5173').endpoints).toEqual({ plcDirectory: 'https://plc.directory', appView: 'https://public.api.bsky.app' });
     expect(resolveConfig({ VITE_PLC_DIRECTORY: 'https://plc.fixture.test', VITE_APPVIEW: 'https://appview.fixture.test' }, 'http://127.0.0.1:5173').endpoints)
       .toEqual({ plcDirectory: 'https://plc.fixture.test', appView: 'https://appview.fixture.test' });
+  });
+});
+
+describe('loopbackAddress', () => {
+  it('moves a page opened as localhost to the same place on 127.0.0.1', () => {
+    expect(loopbackAddress('http://localhost:5173/?x=1#team')).toBe('http://127.0.0.1:5173/?x=1#team');
+  });
+
+  it('leaves 127.0.0.1 and hosted addresses alone', () => {
+    expect(loopbackAddress('http://127.0.0.1:5173/')).toBeNull();
+    expect(loopbackAddress('https://sociallens.fixture.test/')).toBeNull();
+    expect(loopbackAddress('https://localhost.fixture.test/')).toBeNull();
   });
 });
