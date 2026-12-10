@@ -111,6 +111,13 @@ describe('safeServiceOrigin', () => {
     'https://10.0.0.5',
     'https://pds.local',
     'https://svc.internal',
+    // a trailing dot names the same host, so it must not get past the checks
+    'https://localhost.',
+    'https://foo.localhost.',
+    'https://printer.local.',
+    'https://svc.internal.',
+    'https://intranet.',
+    'https://printer.local..',
     'https://intranet',
     'https://user:pw@pds.example.com',
     'https://pds.example.com/path',
@@ -118,6 +125,33 @@ describe('safeServiceOrigin', () => {
     'javascript:alert(1)',
     'not a url',
   ])('rejects %s', (u) => expect(safeServiceOrigin(u, strict)).toBeNull());
+  it('still accepts a public host written with a trailing dot', () => {
+    expect(safeServiceOrigin('https://pds.example.com.', strict)).toBe('https://pds.example.com.');
+  });
+  it('handles a hostname with a huge run of dots in linear time', () => {
+    const raw = 'https://a.' + '.'.repeat(64000) + 'example.com';
+    const t = performance.now();
+    safeServiceOrigin(raw, strict);
+    expect(performance.now() - t).toBeLessThan(200);
+  });
+  it('handles a huge run of trailing dots in linear time and still rejects it', () => {
+    const t = performance.now();
+    expect(safeServiceOrigin('https://localhost' + '.'.repeat(64000), strict)).toBeNull();
+    expect(performance.now() - t).toBeLessThan(200);
+  });
+  it('rejects overlong hostnames', () => {
+    expect(safeServiceOrigin('https://' + 'a'.repeat(300) + '.example.com', strict)).toBeNull();
+  });
+  it('applies the 253-character limit without counting one final dot', () => {
+    const host253 = ['a'.repeat(63), 'b'.repeat(63), 'c'.repeat(63), 'd'.repeat(56), 'test'].join('.');
+    const host254 = ['a'.repeat(63), 'b'.repeat(63), 'c'.repeat(63), 'd'.repeat(57), 'test'].join('.');
+    expect(host253).toHaveLength(253);
+    expect(host254).toHaveLength(254);
+    expect(safeServiceOrigin(`https://${host253}`, strict)).toBe(`https://${host253}`);
+    expect(safeServiceOrigin(`https://${host253}.`, strict)).toBe(`https://${host253}.`);
+    expect(safeServiceOrigin(`https://${host254}`, strict)).toBeNull();
+    expect(safeServiceOrigin(`https://${host254}.`, strict)).toBeNull();
+  });
   it('rejects non-strings', () => {
     expect(safeServiceOrigin(null, strict)).toBeNull();
     expect(safeServiceOrigin(42, strict)).toBeNull();
