@@ -11,7 +11,8 @@ const local = { host: '127.0.0.1', port: 5173, strictPort: true };
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
   base: './',
-  server: { ...local, fs: { allow: [searchForWorkspaceRoot('..')] } },
+  // Build output is not source: without this, a test build reloads the page of a running dev server.
+  server: { ...local, fs: { allow: [searchForWorkspaceRoot('..')] }, watch: { ignored: ['**/dist/**', '**/dist-e2e/**'] } },
   preview: local,
   build: mode === 'e2e' ? { outDir: 'dist-e2e', rollupOptions: { input: ['index.html', 'test.html'] } } : {},
 }));
