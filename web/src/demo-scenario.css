@@ -1,0 +1,13 @@
+.workspace-account-name,
+.workspace-scenario {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.workspace-account-name > span { color: var(--muted); font-size: .875rem; }
+.workspace-scenario { margin-inline-start: auto; }
+.workspace-scenario select { min-height: 40px; max-width: 100%; }
+@media (max-width: 620px) {
+  .workspace-scenario { margin-inline-start: 0; }
+}

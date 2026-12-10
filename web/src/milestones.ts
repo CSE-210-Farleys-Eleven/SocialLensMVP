@@ -1,0 +1,40 @@
+// Add major product changes here, newest week first. Keep status aligned with GitHub.
+export const milestoneWeeks = [
+  {
+    date: '2026-11-30', label: 'Week of November 30, 2026', title: 'A dashboard you can try',
+    entries: [
+      { pr: 27, status: 'In review', title: 'A Brighter Perspective comes to the browser',
+        change: 'The React renderer adds a cloud-backed landing page and five dashboard views. Each view highlights one result and places coverage or sample size close to the number.',
+        evidence: 'Chrome checks cover four fictional scenarios, cancellation and retry, account switching, narrow layouts and reduced motion. Real Bluesky sign-in remains pending.' },
+      { pr: 26, status: 'In review', title: 'Tighten the adapter’s network boundary',
+        change: 'The adapter change rejects private hostnames written with a trailing dot.',
+        evidence: 'Review the PR for its tests and merge status.' },
+    ],
+  },
+  {
+    date: '2026-11-23', label: 'Week of November 23, 2026', title: 'From public records to a report',
+    entries: [
+      { pr: 23, status: 'In review', title: 'Sign in and switch between verified accounts',
+        change: 'The OAuth module obtains the account identity from the verified session and exposes account switching and sign-out to the rest of the app.',
+        evidence: 'The author reports 48 new auth tests and a clean dependency audit. Live sign-in, refresh and sign-out were still pending in the PR.' },
+      { pr: 22, status: 'Draft', title: 'Define how the dashboard explains results',
+        change: 'The UI core separates account facts, screen wording and workspace state from React. It handles reads, cancellation, account switches and fictional scenarios.',
+        evidence: 'The core handoff was verified with 387 tests. The browser renderer is reviewed separately in PR #27.' },
+      { pr: 21, status: 'In review', title: 'Decide which accounts and apps to read',
+        change: 'The registry maps accounts and supported collections into requests for the data adapters.',
+        evidence: 'The PR includes fixture-based checks. Reconcile account ownership and request wiring with the OAuth module before live integration.' },
+      { pr: 20, status: 'In review', title: 'Calculate posting activity and engagement',
+        change: 'Analytics groups posts by UTC day and exposes interaction totals and measured sample sizes for likes, replies, reposts and quotes.',
+        evidence: 'The author checked its handoff with normalization using complete, capped, empty and outage fixtures.' },
+      { pr: 19, status: 'Merged', title: 'Join each post to its public interaction counts',
+        change: 'Normalization matches posts and counters by AT URI. Posts with unavailable counters remain in activity totals.',
+        evidence: 'Fixtures verify that measured zeroes survive and that a counter outage does not remove the original posts.' },
+      { pr: 18, status: 'Merged', title: 'Set up versioned releases',
+        change: 'A manual GitHub workflow validates the semantic version, runs checks and publishes release notes.',
+        evidence: 'Version validation was tested locally. The PR did not report a published release.' },
+      { pr: 17, status: 'Merged', title: 'Run adapter checks in a real browser',
+        change: 'Chromium tests exercise the adapters against offline fixtures, alongside an optional live check of whether public services accept browser requests.',
+        evidence: 'The PR reports a successful live cross-origin read. It did not verify OAuth.' },
+    ],
+  },
+] as const;
