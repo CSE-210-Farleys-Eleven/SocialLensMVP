@@ -6,7 +6,7 @@ The previous contract (`UiInputs` → `DashboardModel`) is archived in [`archive
 
 ## What the ui module does
 
-It turns what other modules supply into every word, number and label the SocialLens pages show. It also runs the app's state: sign-in, reading, cancel, demo mode and switching accounts. It is framework-free TypeScript. The React renderer and the composition root will live in `web/` (pending team approval, spec Q1 and Q2) and import only `src/ui/index.ts`.
+It turns what other modules supply into every word, number and label the SocialLens pages show. It also runs the app's state: sign-in, reading, cancel, demo mode and switching accounts. It is framework-free TypeScript. The React renderer lives in `web/` and imports only `src/ui/index.ts`. The entry wiring is in `web/src/shell/`, and the read chain is the [`pipeline`](../pipeline/README.md) module.
 
 ```
  auth ─┐                                  ┌─► SessionPort ─┐
