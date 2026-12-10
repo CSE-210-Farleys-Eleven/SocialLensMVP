@@ -13,7 +13,8 @@ import { readProblemText } from './words';
 // ---------------------------------------------------------------------------
 
 export interface StartInput {
-  session: Pick<SessionSnapshot, 'status' | 'problems'>;
+  /** 'starting': the session port has not answered yet (page load, or finishing a sign-in). */
+  session: { status: SessionSnapshot['status'] | 'starting'; problems: SessionSnapshot['problems'] };
   /** True from pressing Sign in until the provider page opens or sign-in fails. */
   signInPending: boolean;
   /** Demo scenario ids, in display order. */
@@ -68,6 +69,7 @@ const DEMO_LABELS: Record<string, string> = {
 
 export function presentStart(input: StartInput): StartViewModel {
   const unavailable = input.session.status === 'unavailable';
+  const starting = input.session.status === 'starting';
   const problem = input.session.problems[0] ?? null;
   return {
     title: 'SocialLens',
@@ -88,9 +90,9 @@ export function presentStart(input: StartInput): StartViewModel {
       hint: 'The name after @ on Bluesky, for example alex.bsky.social.',
       disclosure:
         'Your handle is sent to your account’s sign-in server to find you. You sign in there, so SocialLens never sees your password, and its access stays in this browser.',
-      buttonLabel: input.signInPending ? 'Opening your sign-in page…' : 'Sign in with Bluesky',
-      disabled: input.signInPending || unavailable,
-      problemText: problem && !input.signInPending ? signInProblemText(problem) : null,
+      buttonLabel: starting ? 'Checking your sign-in…' : input.signInPending ? 'Opening your sign-in page…' : 'Sign in with Bluesky',
+      disabled: input.signInPending || unavailable || starting,
+      problemText: problem && !input.signInPending && !starting ? signInProblemText(problem) : null,
       unavailableText: unavailable ? 'Live sign-in is not available in this browser. The demo still works.' : null,
     },
     demo: {
@@ -166,6 +168,8 @@ export interface FrameViewModel {
   nav: { id: PageLinkTarget; title: string }[];
   /** Each account by handle; exactly one is `selected` when an account is active. */
   switcher: { label: string; options: { did: string; label: string; selected: boolean }[] };
+  /** The way out of this workspace: signing out of the account shown, or leaving the demo. */
+  leave: { label: string };
   footer: string[];
 }
 
@@ -190,6 +194,7 @@ export function presentFrame(input: { mode: 'live' | 'demo'; accounts: { did: st
       label: 'Account',
       options: input.accounts.map((a) => ({ did: a.did, label: a.handle, selected: a.did === input.activeDid })),
     },
+    leave: { label: input.mode === 'demo' ? 'Leave demo' : 'Sign out' },
     footer: ['Counts are observations, not judgements.', 'Times are UTC.'],
   };
 }
