@@ -90,8 +90,8 @@ Deciding that such a read should be shown as failed is the consumer's job.
 
 | Code | Severity | When |
 |---|---|---|
-| `stage-crashed` | error | A stage threw or rejected, which its own contract says it never does. Later stages are skipped. The thrown message is not passed on. |
-| `account-missing` | error | The registry returned no entry for the session's own account. Nothing is read. |
+| `stage-crashed` | error | A stage threw, rejected or returned something unusable, which its own contract says it never does. Later stages are skipped. The thrown message is not passed on. |
+| `account-missing` | error | The registry returned no entry for the session's own account. Nothing is read. Not retryable. |
 | `analysis-unavailable` | warning | analytics returned `null`. What was read is still returned. |
 
 ### Cancel

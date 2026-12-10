@@ -31,17 +31,17 @@ The UI defines what it needs in its own terms. **Suppliers never see these types
 | Module | The UI reads | Translator | Status |
 |---|---|---|---|
 | adapters | identity, coverage per collection, issues | `fromAdapterResult(result, { expectedDid, apps, endpoints })` | on `main`; wired |
-| auth | signed-in accounts, active account, issues; the auth service | `snapshotFromAuth`, `createSessionPort(service)` | local input type from PR #23 @ `0dc1ab9`; swapped on merge |
-| registry | apps per account (names, supported, collections), issues | `appsFromRegistry(output, did)` | local input type from PR #21 @ `cb667aa`; swapped on merge |
-| analytics | activity summary, engagement totals and denominators, coverage | `fromAnalytics(result)` | local input type from PR #20 @ `a49eda8`; swapped on merge |
+| auth | signed-in accounts, active account, issues; the auth service | `snapshotFromAuth`, `createSessionPort(service)` | on `main`; wired through the app entry. Own input type, checked against auth's contract by the drift guard |
+| registry | apps per account (names, supported, collections), issues | `appsFromRegistry(output, did)` | on `main`; wired through the pipeline. Own input type, checked against the registry's contract by the drift guard |
+| analytics | activity summary, engagement totals and denominators, coverage | `fromAnalytics(result)` | on `main`; wired through the pipeline. Own input type, checked against analytics' contract by the drift guard |
 | normalize | — | none: the pipeline passes its output to analytics | — |
 | pipeline | one read's outputs from registry, adapters and analytics; its own issues | `assembleRead(read)`, `createLoaderPort({ pipeline, getSession })` | wired: real contract types |
 
 Until a supplier is wired in, its part of the `ReadModel` is `null`, and pages say "Not available" with the reason, never 0.
 
-**Who decides that a read failed.** The [pipeline](../pipeline/README.md) runs the modules and reports what each returned; it judges nothing. `assembleRead` makes the call the pages need: a read is shown as **failed** when the adapters did not run, their result is about no account or a different account, or a read error left every count unknown. Anything else is a dashboard with the gaps labelled.
+**Who decides that a read failed.** The [pipeline](../pipeline/README.md) runs the modules and reports what each returned; it judges nothing. `assembleRead` makes the call the pages need: a read is shown as **failed** when the adapters did not run, their result is about no account or a different account, or there is a read error and either the repository could not be listed or every collection that was tried came back unknown. Anything else is a dashboard with the gaps labelled. Having nothing to count (an empty repository, or only apps SocialLens does not read) is never a failure.
 
-**Drift guard.** `src/ui/sources/drift-guard.ts` fails the type check when a supplier's real contract type stops being accepted by its translator's input type.
+**Drift guard.** `src/ui/sources/drift-guard.ts` fails the type check when a supplier's real contract type stops being accepted by its translator's input type (a field the UI reads is removed, renamed or retyped). It does not notice a supplier adding a new value to a field the UI types as `string`, such as a new issue code.
 
 **If you change your module's output:** only that one translator in `src/ui/sources/` changes. Please mention the ui module in your PR so the translator can follow.
 
