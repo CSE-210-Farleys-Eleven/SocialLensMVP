@@ -15,8 +15,8 @@
     "test:browser": "node scripts/build-browser-bundle.mjs && playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "@types/node": "^22.0.0",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.20.7",
     "@vitest/coverage-v8": "^4.1.12",
     "esbuild": "^0.28.2",
     "tsx": "^4.19.0",
