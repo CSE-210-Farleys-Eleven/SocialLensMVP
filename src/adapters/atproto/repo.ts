@@ -79,7 +79,8 @@ async function readCollection(
       break;
     }
     const qs = new URLSearchParams({ repo: did, collection, limit: String(limit) });
-    if (newestFirst) qs.set('reverse', 'true');
+    // listRecords returns the newest records first by default; reverse=true asks for the oldest first.
+    if (!newestFirst) qs.set('reverse', 'true');
     if (cursor) qs.set('cursor', cursor);
     const r = await getJson<unknown>(ctx, `${pds}/xrpc/com.atproto.repo.listRecords?${qs}`, {
       source: SRC,

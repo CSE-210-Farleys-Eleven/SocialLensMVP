@@ -126,7 +126,9 @@ export function createFixtureFetch(scenario: FixtureScenario = 'typical'): Fixtu
         const col = q.get('collection') ?? '';
         const stored = dataset.collections[col];
         if (!stored) return json({ records: [] });
-        const recs = q.get('reverse') === 'true' ? [...stored].reverse() : stored;
+        // Like a real PDS: newest first by default, oldest first with reverse=true. `stored` is in
+        // repo order (oldest first). Checked against the live server, 2026-12-09/10.
+        const recs = q.get('reverse') === 'true' ? stored : [...stored].reverse();
         const limit = Math.min(Number(q.get('limit') ?? 50), 100);
         const start = Number(q.get('cursor') ?? 0);
         const slice = recs.slice(start, start + limit);

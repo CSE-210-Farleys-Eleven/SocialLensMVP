@@ -190,7 +190,7 @@ describe('things the fixtures cannot do', () => {
         `https://plc.directory/${a.did}`,
         `https://plc.directory/${a.did}/log/audit`,
         `${a.pds}/xrpc/com.atproto.repo.describeRepo?repo=${a.did}`,
-        `${a.pds}/xrpc/com.atproto.repo.listRecords?repo=${a.did}&collection=app.bsky.feed.post&limit=100&reverse=true`,
+        `${a.pds}/xrpc/com.atproto.repo.listRecords?repo=${a.did}&collection=app.bsky.feed.post&limit=100`,
         `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${a.did}&limit=100`,
         `https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor=${a.did}`,
       ];

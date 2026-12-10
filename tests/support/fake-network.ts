@@ -466,8 +466,9 @@ export function createFakeNetwork(spec: FakeNetworkSpec): FakeNetwork {
     if (url.pathname === '/xrpc/com.atproto.repo.listRecords') {
       const stored = a.collections.get(q.get('collection') ?? '');
       if (!stored) return json({ records: [] });
-      // reverse=true -> newest first, matching the adapters' contract and fixture (see report: unverified against a real PDS).
-      const ordered = q.get('reverse') === 'true' ? [...stored].reverse() : stored;
+      // Like a real PDS: newest first by default, oldest first with reverse=true. `stored` is in
+      // repo order (oldest first). Checked against the live server, 2026-12-09/10.
+      const ordered = q.get('reverse') === 'true' ? stored : [...stored].reverse();
       const { slice, next } = page(ordered, q);
       return json({ records: slice, ...(next ? { cursor: next } : {}) });
     }
