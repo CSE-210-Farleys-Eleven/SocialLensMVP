@@ -15,14 +15,31 @@ import type { WorkspaceStore } from './workspace';
 export interface ReadController {
   start(did: string): void;
   cancel(did: string): void;
-  /** Abort everything and stop listening to the store. */
+  /** True while this controller has a read in flight for the account. */
+  isRunning(did: string): boolean;
+  /**
+   * Abort everything and stop listening to the store. A disposed controller never dispatches
+   * again: a loader that resolves after its abort is ignored (PR #22 review).
+   */
   dispose(): void;
 }
 
-export function createReadController(deps: { loader: LoaderPort; store: WorkspaceStore }): ReadController {
+export interface ReadControllerDeps {
+  loader: LoaderPort;
+  store: WorkspaceStore;
+  /**
+   * Request ids must be unique for the store's whole life, across controllers: a controller made
+   * after a restart must not reuse an id an old, still-resolving read carries. Defaults to a
+   * counter local to this controller.
+   */
+  nextRequestId?: () => number;
+}
+
+export function createReadController(deps: ReadControllerDeps): ReadController {
   const { loader, store } = deps;
   const running = new Map<string, { requestId: number; abort: AbortController }>();
   let lastRequestId = 0;
+  const nextRequestId = deps.nextRequestId ?? (() => ++lastRequestId);
   let closed = false;
 
   const stop = (did: string) => {
@@ -53,17 +70,22 @@ export function createReadController(deps: { loader: LoaderPort; store: Workspac
       if (closed) return; // disposed: never start a read again
       if (!store.getState().accounts.some((a) => a.did === did)) return; // self-only
       stop(did);
-      const requestId = ++lastRequestId;
+      const requestId = nextRequestId();
       const abort = new AbortController();
       running.set(did, { requestId, abort });
       store.dispatch({ type: 'read-started', did, requestId });
       void loader
-        .load(did, abort.signal, (step) => store.dispatch({ type: 'read-step', did, requestId, step }))
+        .load(did, abort.signal, (step) => {
+          if (!closed) store.dispatch({ type: 'read-step', did, requestId, step });
+        })
         .then((outcome) => {
+          if (closed) return; // disposed: a late result must not reach the store
           if (running.get(did)?.requestId === requestId) running.delete(did);
           store.dispatch({ type: 'read-finished', did, requestId, outcome });
         });
     },
+
+    isRunning: (did) => running.has(did),
 
     cancel(did) {
       const current = store.getState().reads[did];

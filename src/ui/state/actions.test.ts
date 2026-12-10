@@ -358,3 +358,59 @@ describe('workspace actions: reads of an outgoing demo scenario (PR #22 review, 
     expect(demo.reads.every((r) => r.signal.aborted)).toBe(true);
   });
 });
+
+describe('workspace actions: a restart never lets an old read overwrite a new one (PR #22 review, changes requested)', () => {
+  /** A live loader that ignores aborts, so an old read can still deliver a result after dispose(). */
+  function restartSetup() {
+    const store = createWorkspaceStore();
+    const live = fakeLoader({ racy: true });
+    const demo = fakeLoader();
+    const actions = createWorkspaceActions({ store, session: fakeSession(signedIn([alex])), loader: live, demo: { accounts: demoAccounts, loader: demo } });
+    return { store, live, actions, state: () => store.getState() };
+  }
+  const STALE: ReadModel = { ...A, readAt: '2000-01-01T00:00:00.000Z' };
+
+  it("ex188's reproduction: the old result arrives after the new read started; the new read stays loading until its own result", async () => {
+    const { actions, live, state } = restartSetup();
+    await actions.start();
+    const old = live.last(alex.did);
+    actions.dispose();
+    await actions.start();
+    actions.readAgain(alex.did);
+    const fresh = live.last(alex.did);
+    expect(fresh).not.toBe(old);
+
+    old.step({ id: 'reading', index: 2, total: 4 });
+    old.finish({ kind: 'done', model: STALE });
+    await flush();
+    expect(state().reads[alex.did]).toMatchObject({ status: 'loading', step: null });
+
+    fresh.finish({ kind: 'done', model: A });
+    await flush();
+    expect(state().reads[alex.did]).toEqual({ status: 'done', model: A });
+  });
+
+  it('request ids stay unique across a restart', async () => {
+    const { actions, state } = restartSetup();
+    await actions.start();
+    const first = state().reads[alex.did];
+    actions.dispose();
+    await actions.start();
+    actions.readAgain(alex.did);
+    const second = state().reads[alex.did];
+    expect(first?.status === 'loading' && second?.status === 'loading' && first.requestId !== second.requestId).toBe(true);
+  });
+
+  it('after a restart, the active account that was mid-read is read again instead of loading forever', async () => {
+    const { actions, live, state } = restartSetup();
+    await actions.start();
+    const old = live.last(alex.did);
+    actions.dispose();
+    await actions.start();
+    const resumed = live.last(alex.did);
+    expect(resumed).not.toBe(old);
+    resumed.finish({ kind: 'done', model: A });
+    await flush();
+    expect(state().reads[alex.did]).toEqual({ status: 'done', model: A });
+  });
+});

@@ -48,7 +48,11 @@ export function createWorkspaceActions(deps: WorkspaceDeps): WorkspaceActions {
   const routingLoader: LoaderPort = {
     load: (did, signal, onStep) => (store.getState().mode === 'demo' ? deps.demo.loader : deps.loader).load(did, signal, onStep),
   };
-  let reads = createReadController({ loader: routingLoader, store });
+  // One request-id sequence for every controller this workspace creates, so a read started after a
+  // restart can never share an id with an old read that resolves late (PR #22 review).
+  let lastRequestId = 0;
+  const newReads = () => createReadController({ loader: routingLoader, store, nextRequestId: () => ++lastRequestId });
+  let reads = newReads();
   let readsDisposed = false;
 
   /**
@@ -58,10 +62,16 @@ export function createWorkspaceActions(deps: WorkspaceDeps): WorkspaceActions {
    */
   let generation = 0;
 
-  /** Start a read for the account on screen if it has none yet. */
+  /**
+   * Start a read for the account on screen if it has none yet, or if the store shows it loading but
+   * no read is in flight for it (it was aborted by dispose(); after a restart it would otherwise
+   * stay "loading" forever).
+   */
   const readActiveIfNeeded = () => {
     const { activeDid, reads: current } = store.getState();
-    if (activeDid !== null && current[activeDid] === undefined) reads.start(activeDid);
+    if (activeDid === null) return;
+    const read = current[activeDid];
+    if (read === undefined || (read.status === 'loading' && !reads.isRunning(activeDid))) reads.start(activeDid);
   };
 
   let unsubscribe: (() => void) | null = null;
@@ -69,7 +79,7 @@ export function createWorkspaceActions(deps: WorkspaceDeps): WorkspaceActions {
   return {
     async start() {
       if (readsDisposed) {
-        reads = createReadController({ loader: routingLoader, store });
+        reads = newReads();
         readsDisposed = false;
       }
       const mine = generation;
