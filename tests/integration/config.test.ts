@@ -1,8 +1,22 @@
 // The app's sign-in configuration: loopback defaults for local use, overridable for a hosted site.
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { loopbackAddress, resolveConfig } from '../../web/src/shell/config';
 
 describe('resolveConfig', () => {
+  it('uses the published Render OAuth metadata and callback without build variables', () => {
+    const origin = 'https://sociallensmvp-1.onrender.com';
+    const config = resolveConfig({}, origin);
+    const metadata = JSON.parse(readFileSync(new URL('../../web/public/client-metadata.json', import.meta.url), 'utf8'));
+    expect(config.clientId).toBe(`${origin}/client-metadata.json`);
+    expect(config.redirectUri).toBe(`${origin}/`);
+    expect(metadata).toMatchObject({
+      client_id: config.clientId,
+      redirect_uris: [config.redirectUri],
+      scope: 'atproto',
+    });
+  });
+
   it('defaults to a loopback client that returns to the page it was opened on', () => {
     const config = resolveConfig({}, 'http://127.0.0.1:5173');
     expect(config.redirectUri).toBe('http://127.0.0.1:5173/');

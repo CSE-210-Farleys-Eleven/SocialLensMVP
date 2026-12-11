@@ -1,0 +1,12 @@
+{
+  "client_id": "https://sociallensmvp-1.onrender.com/client-metadata.json",
+  "client_name": "SocialLens",
+  "client_uri": "https://sociallensmvp-1.onrender.com/",
+  "application_type": "web",
+  "redirect_uris": ["https://sociallensmvp-1.onrender.com/"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "scope": "atproto",
+  "token_endpoint_auth_method": "none",
+  "dpop_bound_access_tokens": true
+}
