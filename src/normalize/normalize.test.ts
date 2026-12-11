@@ -68,6 +68,34 @@ describe('normalize', () => {
     ]);
   });
 
+  it.each([
+    { reason: 'empty reply', reply: {} },
+    { reason: 'missing root', reply: { parent } },
+    { reason: 'missing parent', reply: { root: parent } },
+    { reason: 'missing root CID', reply: { root: { uri: first.uri }, parent } },
+    { reason: 'blank parent CID', reply: { root: parent, parent: { ...parent, cid: ' ' } } },
+    { reason: 'invalid parent URI', reply: { root: parent, parent: { ...parent, uri: 'not-a-record' } } },
+  ])('keeps reply status unknown with $reason', ({ reply }) => {
+    const record = { ...first, value: { createdAt: fetchedAt, reply } };
+    const { posts } = normalize(input([record, counts], []));
+    expect(posts).toMatchObject([{
+      uri: first.uri, createdAt: fetchedAt, isReply: null, engagement: { replyCount: 0 },
+    }]);
+  });
+
+  it.each([
+    { timestamp: '2025-02-29T09:00:00Z', valid: false },
+    { timestamp: '2026-04-31T23:30:00-02:00', valid: false },
+    { timestamp: '2024-02-29T23:30:00-02:00', valid: true },
+    { timestamp: '2025-03-01T00:30:00+02:00', valid: true },
+  ])('checks the written calendar date of $timestamp', ({ timestamp, valid }) => {
+    const record = { ...first, value: { createdAt: timestamp } };
+    const { posts } = normalize(input([record, counts], []));
+    expect(posts).toMatchObject([{
+      uri: first.uri, createdAt: valid ? timestamp : null, isReply: false, engagement: { replyCount: 0 },
+    }]);
+  });
+
   it('preserves an empty collection and its coverage', () => {
     const coverage: AdapterResult['coverage'] = [{ source: 'atproto', collection, fetched: 0, complete: true }];
     expect(normalize(input([], coverage))).toEqual({ fetchedAt, posts: [], coverage });
