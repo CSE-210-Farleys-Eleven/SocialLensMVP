@@ -124,7 +124,7 @@ export function Page({ state, model, actions }: { state: WorkspaceState; model: 
       <Result value={a.summaryText} compact />
       {a.problems.rows.length > 0 && <p className="read-note"><strong>{a.problems.rows[0]?.severityText}</strong> {a.problems.rows[0]?.text}</p>}
       <h4>Collection details</h4>{a.collections.emptyText ?? <Table
-      headers={['Collection', 'Count', 'Status']} rows={a.collections.rows.map(r => ({ id: r.code, cells: [
+      scrollLabel="Collection details" headers={['Collection', 'Count', 'Status']} rows={a.collections.rows.map(r => ({ id: r.code, cells: [
         <>{r.name}<code>{r.code}</code></>, r.valueText, <>{r.statusText}{r.reasonText && <p>{r.reasonText}</p>}</>,
       ] }))} />}</Section>
     <Section title="Problems" help={a.problems.help}>{a.problems.emptyText ?? <ul>{a.problems.rows.map((r, i) =>

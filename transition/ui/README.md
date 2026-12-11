@@ -88,7 +88,7 @@ Each page function takes the reads in scope (one or more accounts) and returns o
 
 ## Samples
 
-`SAMPLE_READS` holds four synthetic scenarios as `ReadModel`s: `complete`, `partial` (capped and failed reads, hostile text, a non-https address), `empty` (confirmed zeros) and `two-accounts`. They use only `did:plc:fixture…` and `*.fixture.test` identities, and demo data contacts no server.
+`SAMPLE_READS` holds five synthetic scenarios as `ReadModel`s: `complete`, `partial` (capped and failed reads, hostile text, a non-https address), `empty` (confirmed zeros) `two-accounts`, and `investigation` (a long activity history, handle changes, skipped collections, and uneven engagement coverage). They use only `did:plc:fixture…` and `*.fixture.test` identities, and demo data contacts no server.
 
 ## Commands
 

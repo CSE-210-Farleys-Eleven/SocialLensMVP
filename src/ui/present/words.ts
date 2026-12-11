@@ -118,6 +118,8 @@ const UI_PROBLEM_WORDS: Record<string, string> = {
   'not-found': 'The account could not be found.',
   'session-expired': 'Your session ended. Sign in again to continue.',
   'analysis-failed': reasonWords('analysis-failed', null),
+  'record-cap': 'SocialLens reached its record reading limit. More records may exist than this report shows.',
+  'not-indexed': 'Some posts had missing interaction counts. Each metric uses only posts with a known count.',
 };
 
 /** The text to show for a problem while reading. */

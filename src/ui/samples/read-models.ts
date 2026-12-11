@@ -14,7 +14,7 @@
  */
 import type { CollectionFacts, Count, EngagementFacts, PostingFacts, ReadModel } from '../ports/read-model';
 
-export type SampleReadId = 'complete' | 'partial' | 'empty' | 'two-accounts';
+export type SampleReadId = 'complete' | 'partial' | 'empty' | 'two-accounts' | 'investigation';
 
 export interface SampleReads {
   id: SampleReadId;
@@ -281,9 +281,68 @@ const workRead: ReadModel = {
   contacted: [],
 };
 
+// A long-running community account with a recent burst and uneven read coverage.
+const investigationDays = days('2026-12-09', 180, [2, 5, 0, 4, 7, 3, 1])
+  .map(day => day.date === '2026-11-27' ? { ...day, posts: 48 } : day);
+const investigationPosts = sum(investigationDays) + 8;
+const investigationCollections: CollectionFacts[] = [
+  bsky('app.bsky.feed.post', capped(investigationPosts)),
+  bsky('app.bsky.feed.like', capped(1_000)),
+  bsky('app.bsky.feed.repost', complete(178)),
+  bsky('app.bsky.graph.follow', complete(734)),
+  bsky('app.bsky.graph.block', complete(24)),
+  bsky('app.bsky.graph.list', complete(7)),
+  bsky('app.bsky.graph.listitem', complete(143)),
+  bsky('app.bsky.actor.profile', complete(1)),
+  { nsid: 'com.whtwnd.blog.entry', appId: 'com.whtwnd', appName: 'WhiteWind', analysed: false,
+    count: { value: null, status: 'not-available', reason: 'not-read' } },
+  { nsid: 'pub.leaflet.document', appId: 'pub.leaflet', appName: 'Leaflet', analysed: false,
+    count: { value: null, status: 'not-available', reason: 'not-read' } },
+];
+
+const investigationRead: ReadModel = {
+  did: 'did:plc:fixtureharborsignal00001',
+  origin: 'demo',
+  readAt: '2026-12-10T16:45:00.000Z',
+  subject: {
+    handle: 'harbor-signal.fixture.test',
+    handleCheck: 'confirmed',
+    pdsOrigin: PDS,
+    createdAt: '2023-08-18T14:00:00.000Z',
+    pastHandles: [
+      { handle: 'tideline-notes.fixture.test', firstSeenAt: '2023-08-18T14:00:00.000Z' },
+      { handle: 'harbor-dispatch.fixture.test', firstSeenAt: '2024-06-03T09:30:00.000Z' },
+      { handle: 'harbor-signal.fixture.test', firstSeenAt: '2026-11-25T17:00:00.000Z' },
+    ],
+  },
+  collectionTotal: complete(investigationCollections.length),
+  collections: investigationCollections,
+  posting: {
+    posts: capped(investigationPosts),
+    originals: investigationPosts - 336,
+    replies: 318,
+    unknownReplyStatus: 18,
+    undated: 8,
+    byUtcDay: investigationDays,
+  },
+  engagement: engagementOf(investigationPosts, {
+    likes: { total: notIndexed(18_920), measuredPosts: investigationPosts - 42 },
+    reposts: { total: notIndexed(3_714), measuredPosts: investigationPosts - 85 },
+    replies: { total: notIndexed(2_197), measuredPosts: investigationPosts - 120 },
+    quotes: { total: notIndexed(482), measuredPosts: investigationPosts - 260 },
+  }),
+  observations: null,
+  problems: [
+    { severity: 'warning', code: 'record-cap', where: 'app.bsky.feed.post', detail: '', retryable: false },
+    { severity: 'warning', code: 'not-indexed', where: 'engagement', detail: '', retryable: true },
+  ],
+  contacted: [],
+};
+
 export const SAMPLE_READS: readonly SampleReads[] = [
   { id: 'complete', reads: [completeRead] },
   { id: 'partial', reads: [partialRead] },
   { id: 'empty', reads: [emptyRead] },
   { id: 'two-accounts', reads: [personalRead, workRead] },
+  { id: 'investigation', reads: [investigationRead] },
 ];

@@ -228,6 +228,28 @@ try {
     timings.push(elapsed);
   }
   console.log('Overview warm render median of five: ' + timings.sort((a, b) => a - b)[2].toFixed(1) + ' ms (standard demo)');
+  await page.locator('.masthead button').click();
+  await page.getByText('Choose a demo scenario', { exact: true }).click();
+  await click('Investigate Harbor Signal');
+  await ready('harbor-signal.fixture.test');
+  await page.screenshot({ path: fileURLToPath(new URL('harbor-signal-explore.png', artifacts)), animations: 'disabled' });
+  await selectReport('Overview');
+  assert.match(await page.getByRole('main').innerText(), /At least .* public records/);
+  await selectReport('What’s public');
+  assert.match(await page.getByRole('main').innerText(), /harbor-dispatch\.fixture\.test/);
+  assert.match(await page.getByRole('main').innerText(), /WhiteWind/);
+  await selectReport('Activity');
+  await page.getByText('View chart data', { exact: true }).click();
+  const eventDay = page.getByRole('row').filter({ hasText: '2026-11-27' });
+  assert.ok(await eventDay.getByRole('cell', { name: '48', exact: true }).isVisible());
+  await selectReport('Engagement');
+  assert.match(await page.getByRole('main').innerText(), /18,920/);
+  await selectReport('Accounts');
+  const problems = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Problems', exact: true }) });
+  assert.match(await page.getByRole('main').innerText(), /Leaflet|pub\.leaflet/);
+  assert.match(await problems.innerText(), /reached its record reading limit/);
+  assert.match(await problems.innerText(), /missing interaction counts/);
+
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   console.log('PASS: Gallery photo navigation, full and partial history, workspace scenario switching, five pages, cancel/retry, account isolation, sky pause/reduced motion, narrow layout and screenshots.');

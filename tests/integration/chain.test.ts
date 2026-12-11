@@ -96,7 +96,7 @@ describe('whole chain: a typical account', () => {
     const accounts = words(presentAccounts(reads).accounts[0]);
     expect(accounts).toContain('No problems were reported.');
     // An app SocialLens does not analyse is listed as not read, never as zero.
-    expect(accounts.join(' | ')).toContain('Document records | site.standard.document | Not read | Not read');
+    expect(accounts.join(' | ')).toContain('Document records | site.standard.document | Not read | —');
   });
 
   it('names the servers it contacted', async () => {
