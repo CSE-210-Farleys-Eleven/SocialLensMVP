@@ -21,6 +21,10 @@ const artifacts = new URL(run ? './artifacts/' + run + '/' : './artifacts/', imp
 await mkdir(artifacts, { recursive: true });
 const heading = page.locator('h1');
 const click = name => page.getByRole('button', { name, exact: true }).click();
+const guide = page.locator('.account-guide');
+const chooseReport = name => guide.getByRole('button', { name, exact: true }).click();
+const nav = page.getByRole('navigation');
+const selectReport = name => nav.getByRole('button', { name, exact: true }).click();
 const ready = async (handle) => {
   await page.getByRole('main').getByRole('heading', { name: handle, exact: true }).waitFor();
   assert.equal(await page.getByText('SYNTHETIC DEMO', { exact: true }).count(), 1);
@@ -37,7 +41,7 @@ try {
   assert.equal(await page.locator('.site-team li').count(), 7);
   await siteNav.getByRole('link', { name: 'Product', exact: true }).click();
   await page.getByRole('heading', { name: /Your Bluesky in focus/ }).waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Continue with Bluesky' }).isDisabled(), true);
+  await page.getByRole('button', { name: 'Continue with Bluesky' }).waitFor();
   assert.ok(await page.getByRole('heading', { name: /Your Bluesky in focus/ }).isVisible());
   const sky = () => page.locator('.brighter').evaluate(el => {
     const style = getComputedStyle(el, '::before');
@@ -72,32 +76,46 @@ try {
   await click('Try the demo');
   await ready('complete.fixture.test');
   await page.getByRole('heading', { name: 'Explore your account', exact: true }).waitFor();
+  const reports = guide.getByRole('list', { name: 'Reports' });
+  assert.equal(await reports.getByRole('button').count(), 4);
+  for (const label of ['Overview', 'What’s public', 'Engagement', 'Accounts']) {
+    assert.ok(await reports.getByRole('button', { name: label, exact: true }).isVisible());
+  }
+  assert.equal(await page.getByRole('combobox', { name: 'Report design', exact: true }).count(), 0);
+  const photos = nav.locator('.gallery-menu img');
+  assert.equal(await photos.count(), 6);
+  await photos.evaluateAll(images => Promise.all(images.map(image => image.decode())));
+  assert.ok(await photos.evaluateAll(images => images.every(image =>
+    image.clientWidth > 0 && image.clientWidth === image.clientHeight)));
+  assert.equal(await nav.locator('.gallery-menu [aria-current="page"]').count(), 1);
   await page.screenshot({ path: fileURLToPath(new URL('account-guide.png', artifacts)), animations: 'disabled' });
-  await click('Explore what’s public →');
-  const trail = page.getByRole('complementary', { name: 'Related reports' });
-  assert.match(await trail.innerText(), /cannot check passwords/);
-  await trail.getByRole('button', { name: 'Read coverage →' }).click();
-  await page.getByRole('heading', { name: 'Accounts and what was read', exact: true }).waitFor();
+  await chooseReport('What’s public');
+  await page.getByRole('heading', { name: 'Public identity', exact: true }).waitFor();
+  assert.equal(await page.getByRole('complementary', { name: 'Related reports' }).count(), 0);
   await click('Explore');
-  await click('Explore my account history →');
+  await chooseReport('Activity');
   await page.getByRole('heading', { name: 'Activity', level: 1, exact: true }).waitFor();
-  assert.match(await trail.innerText(), /Account history/);
-  assert.equal(await trail.locator('[aria-current="step"]').textContent(), 'Posting history →');
   await page.getByText('View chart data', { exact: true }).click();
   assert.equal(await page.getByRole('cell', { name: 'Unknown', exact: true }).count(), 0);
   assert.ok(await page.getByRole('cell', { name: '2', exact: true }).count());
-  await click('See account creation and past handles →');
+  const chartData = page.locator('.chart-data');
+  assert.equal(await chartData.getByRole('row').count(), 15);
+  const latestDays = await chartData.getByRole('status').textContent();
+  await click('Older dates');
+  assert.notEqual(await chartData.getByRole('status').textContent(), latestDays);
+  assert.ok(await chartData.getByRole('row').count() <= 15);
+  await click('Newer dates');
+  assert.equal(await chartData.getByRole('status').textContent(), latestDays);
+  await click('Explore');
+  await chooseReport('What’s public');
   await page.getByRole('heading', { name: 'Public identity', exact: true }).waitFor();
-  assert.equal(await trail.locator('[aria-current="step"]').textContent(), 'Public identity and records →');
   assert.match(await page.getByRole('main').innerText(), /Account created\s+2024-02-01 09:00 UTC/);
   assert.match(await page.getByRole('main').innerText(), /Past handles\s+old-complete\.fixture\.test/);
-  await click('Check what was read →');
-  assert.equal(await trail.locator('[aria-current="step"]').textContent(), 'Read coverage →');
+  await click('Explore');
+  await chooseReport('Accounts');
   assert.match(await page.getByRole('main').innerText(), /All 8 kinds of records were read completely/);
-  await click('Overview');
-  assert.equal(await page.getByRole('combobox', { name: 'Style' }).count(), 0);
+  await selectReport('Overview');
 
-  const nav = page.getByRole('navigation');
   const desktopPages = [
     ['Overview', 'Overview', 'overview', /1,181 public records/],
     ['What’s public', 'What’s public about you', 'privacy', /Public records/i],
@@ -115,12 +133,29 @@ try {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: fileURLToPath(new URL('brighter-' + id + '.png', artifacts)), animations: 'disabled' });
   }
+  await selectReport('Engagement');
+  assert.equal(await page.getByRole('heading', { name: 'Metrics not shown', exact: true }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: /See which metrics are not shown/ }).count(), 0);
+  await click('Explore');
+  await chooseReport('Accounts');
+  await page.getByRole('heading', { name: 'Metrics not shown', exact: true }).waitFor();
+  await page.getByText('View excluded metrics', { exact: true }).click();
+  assert.ok(await page.getByRole('columnheader', { name: 'What it would require' }).isVisible());
+  const accountReadHeader = page.locator('.account-read-header');
+  assert.ok(await accountReadHeader.getByRole('heading', { name: 'complete.fixture.test', exact: true }).isVisible());
+  assert.match(await accountReadHeader.locator('code').innerText(), /^did:plc:fixture/);
+  await accountReadHeader.getByRole('button', { name: 'Read again', exact: true }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
+  await ready('complete.fixture.test');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const workspaceScenario = page.getByRole('combobox', { name: 'Demo scenario', exact: true });
-  await workspaceScenario.selectOption('partial');
+  await workspaceScenario.press('ArrowDown');
+  assert.equal(await workspaceScenario.inputValue(), 'partial');
+  assert.ok(await workspaceScenario.evaluate(select => select === document.activeElement));
   assert.equal(await page.getByRole('main').getByRole('heading', { name: 'complete.fixture.test', exact: true }).count(), 0);
   await ready('partial.fixture.test');
   await page.getByRole('heading', { name: 'Accounts and what was read', exact: true }).waitFor();
+  assert.ok(await workspaceScenario.evaluate(select => select === document.activeElement));
   assert.match(await page.getByRole('main').innerText(), /5 of 8 kinds of records were read completely/);
   assert.doesNotMatch(await page.getByRole('main').innerText(), /complete\.fixture\.test|All 8 kinds of records/);
   await workspaceScenario.selectOption('empty');
@@ -135,19 +170,19 @@ try {
   assert.equal(await heading.textContent(), 'Read cancelled');
   await click('Read again');
   await ready('partial.fixture.test');
-  await click('Explore my account history →');
+  await chooseReport('Activity');
   await page.getByRole('heading', { name: 'Activity', level: 1, exact: true }).waitFor();
-  assert.match(await trail.innerText(), /Missing dates can remain unknown/);
-  assert.equal(await trail.locator('[aria-current="step"]').textContent(), 'Posting history →');
-  await trail.getByRole('button', { name: 'Public identity and records →' }).click();
-  assert.equal(await page.locator('main article section h3').first().textContent(), 'Public identity');
+  await click('Explore');
+  await chooseReport('What’s public');
+  await page.getByRole('heading', { name: 'Public identity', exact: true }).waitFor();
   assert.match(await page.getByRole('main').innerText(), /Account created\s+Unknown/);
   assert.match(await page.getByRole('main').innerText(), /Past handles\s+Unknown/);
-  await trail.getByRole('button', { name: 'Read coverage →' }).click();
+  await click('Explore');
+  await chooseReport('Accounts');
   await page.getByRole('heading', { name: 'Read coverage', exact: true }).waitFor();
-  await click('Overview');
+  await selectReport('Overview');
   assert.match(await page.getByRole('main').innerText(), /At least 2,445 public records/);
-  await click('Activity');
+  await selectReport('Activity');
   await page.getByText('View chart data', { exact: true }).click();
   assert.ok(await page.getByRole('cell', { name: 'Unknown', exact: true }).count());
   await page.setViewportSize({ width: 390, height: 900 });
@@ -158,11 +193,11 @@ try {
   await page.getByText('Choose a demo scenario', { exact: true }).click();
   await click('An empty account');
   await ready('empty.fixture.test');
-  await click('Overview');
+  await selectReport('Overview');
   assert.match(await page.getByRole('main').innerText(), /No public records yet/);
-  await click('Activity');
+  await selectReport('Activity');
   assert.equal(await page.getByText(/No posts: every post record was read/).isVisible(), true);
-  await click('Engagement');
+  await selectReport('Engagement');
   assert.ok(await page.getByText('No posts', { exact: true }).count());
 
   await page.locator('.masthead button').click();
@@ -173,7 +208,7 @@ try {
   await switcher.selectOption({ index: 1 });
   await ready('alex-work.fixture.test');
   assert.doesNotMatch(await page.getByRole('main').innerText(), /(^|\s)alex\.fixture\.test(?=\s|$)/);
-  await click('Engagement');
+  await selectReport('Engagement');
   assert.match(await page.getByRole('main').innerText(), /The calculation did not finish/);
   await switcher.selectOption({ index: 0 });
   await ready('alex.fixture.test');
@@ -181,7 +216,7 @@ try {
   const timings = [];
   await page.setViewportSize({ width: 1440, height: 1100 });
   for (let i = 0; i < 5; i++) {
-    await click('Accounts');
+    await selectReport('Accounts');
     const elapsed = await page.evaluate(async () => {
       const overview = [...document.querySelectorAll('nav button')].find(b => b.textContent === 'Overview');
       const start = performance.now();
@@ -195,7 +230,7 @@ try {
   console.log('Overview warm render median of five: ' + timings.sort((a, b) => a - b)[2].toFixed(1) + ' ms (standard demo)');
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
-  console.log('PASS: full and partial history, workspace scenario switching, five pages, cancel/retry, account isolation, sky pause/reduced motion, narrow layout and screenshots.');
+  console.log('PASS: Gallery photo navigation, full and partial history, workspace scenario switching, five pages, cancel/retry, account isolation, sky pause/reduced motion, narrow layout and screenshots.');
 } finally {
   await browser.close();
 }

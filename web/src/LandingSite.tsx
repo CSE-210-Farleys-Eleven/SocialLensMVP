@@ -52,7 +52,7 @@ function Research() {
         <li>{source(20, 'Engagement calculations')}</li>
         <li>{source(17, 'Adapter browser checks')}</li>
         <li>{source(27, 'Dashboard demo walkthrough')}</li>
-        <li><a href={repo + '/blob/ui/dashboard/transition/ui/SPEC.md'}>UI specification</a></li>
+        <li><a href={repo + '/blob/170d5086e33820ddcc2789b067e7a259e6706c89/transition/ui/SPEC.md'}>UI specification</a></li>
       </ul>
     </aside></div>
   </>;

@@ -23,8 +23,9 @@ export function Section({ title, help, featured, children }: { title?: string; h
   </section>;
 }
 
-export function Table({ headers, rows }: { headers: string[]; rows: { id: string; cells: ReactNode[] }[] }) {
-  return <div className="table-scroll"><table><thead><tr>{headers.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
+export function Table({ headers, rows, scrollLabel }: { headers: string[]; rows: { id: string; cells: ReactNode[] }[]; scrollLabel?: string }) {
+  return <div className={scrollLabel ? "table-scroll table-scroll-labelled" : "table-scroll"}
+    role={scrollLabel ? "region" : undefined} aria-label={scrollLabel} tabIndex={scrollLabel ? 0 : undefined}><table><thead><tr>{headers.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
     <tbody>{rows.map(r => <tr key={r.id}>{r.cells.map((value, i) => i === 0
       ? <th key={i} scope="row">{value}</th>
       : <td key={i}>{value}</td>)}</tr>)}</tbody></table></div>;

@@ -1,0 +1,156 @@
+/* Gallery report workspace. */
+.dashboard-scene {
+  --surface: #fff;
+  --paper: #f3f4f6;
+  --ink: #1c2028;
+  --muted: #515b69;
+  --line: #cdd3dc;
+  --brand-navy: #175594;
+  --brand-wash: #e7eff9;
+  --hero: #152d49;
+  --chart: #a2ceff;
+  --heading: #174572;
+  --radius: 18px;
+  --section-space: 24px;
+  background: var(--paper);
+  color: var(--ink);
+  min-height: 100svh;
+}
+.dashboard-scene .dashboard { background: none; }
+.dashboard-scene .masthead { border-top: 0; }
+.dashboard-scene .masthead-actions { justify-content: flex-end; }
+.dashboard-scene .masthead-actions button { border-radius: calc(var(--radius) / 2); }
+.dashboard-scene .banner { background: var(--brand-wash); }
+.dashboard-scene .workbench-account { border-radius: var(--radius); background: var(--surface); }
+.dashboard-scene .dashboard-page .section { border-radius: var(--radius); background: var(--surface); padding: var(--section-space); }
+.dashboard-scene .dashboard-page .section > h3 { color: var(--heading); }
+.dashboard-scene .guide-brief { display: block; }
+.dashboard-scene .guide-history {
+  background: var(--hero);
+  color: white;
+  border-radius: var(--radius);
+  padding: clamp(20px, 3.5vw, 44px);
+}
+.dashboard-scene .guide-sparkline { height: clamp(95px, 15vw, 175px); }
+.dashboard-scene .guide-sparkline i { background: var(--chart); }
+.dashboard-scene .account-guide .guide-branch {
+  display: block;
+  padding: 0;
+  background: var(--surface);
+  border-radius: 0;
+}
+.dashboard-scene .guide-branch:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+.dashboard-scene .guide-branch:last-child { border-radius: 0 0 var(--radius) var(--radius); }
+.dashboard-scene .guide-report-button {
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr) auto;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  padding: 12px 16px;
+  text-align: left;
+  background: transparent;
+  color: var(--ink);
+  border: 0;
+  border-radius: inherit;
+}
+.dashboard-scene .guide-report-button:hover { background: var(--brand-wash); }
+.guide-report-name { color: var(--heading); font-weight: 750; }
+.guide-report-description { color: var(--muted); }
+.guide-report-arrow { color: var(--heading); }
+.dashboard-scene :focus-visible { outline-color: var(--brand-navy); }
+
+/* Keep the photo menu above the report. */
+.dashboard-scene .workbench { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.dashboard-scene .dashboard .workbench-sidebar {
+  position: static;
+  border-right: 0;
+  padding: 0;
+}
+.dashboard-scene .dashboard .workbench-sidebar nav { display: flex; align-items: center; gap: 10px; }
+.dashboard-scene .account-guide .page-heading { padding-top: clamp(26px, 5vw, 68px); }
+.dashboard-scene .dashboard-page .section { border: 1px solid var(--line); }
+
+@media (max-width: 620px) {
+  .dashboard-scene .guide-report-button { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; }
+  .dashboard-scene .guide-report-description { grid-column: 1; grid-row: 2; }
+  .dashboard-scene .guide-report-arrow { grid-column: 2; grid-row: 1 / span 2; }
+  .dashboard-scene .masthead { gap: 8px; flex-wrap: wrap; }
+}
+.dashboard-scene .table-scroll-labelled table { min-width: 34rem; }
+.dashboard-scene .table-scroll-labelled thead th { white-space: nowrap; }
+.dashboard-scene .chart-data-controls,
+.dashboard-scene .account-read-header { display: flex; gap: 8px 14px; flex-wrap: wrap; align-items: center; }
+.dashboard-scene .chart-data-controls { margin: 10px 0; }
+.dashboard-scene .account-read-header { padding: 12px 0; justify-content: space-between; }
+.dashboard-scene .account-read-header h2 { margin: 0; }
+.dashboard-scene .account-read-header code { overflow-wrap: anywhere; }
+.dashboard-scene .guide-history {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.dashboard-scene .guide-chart-range { color: var(--muted); }
+.dashboard-scene .guide-sparkline i { background: var(--brand-navy); }
+.dashboard-scene .guide-history .guide-primary-action {
+  background: var(--brand-navy);
+  border-color: var(--brand-navy);
+  color: white;
+  border-radius: 999px;
+}
+.dashboard-scene .guide-history .guide-primary-action:hover { background: #11467e; }
+/* Keep the first report links in view on a typical desktop. */
+.dashboard-scene .account-guide .page-heading { padding-top: clamp(24px, 3vw, 42px); }
+.dashboard-scene .account-guide .page-heading h1 {
+  font-size: clamp(2rem, 4.3vw, 3.65rem);
+  font-weight: 750;
+}
+.dashboard-scene .guide-history h3 { font-size: 1.25rem; margin: 0; }
+.dashboard-scene .guide-history { padding: clamp(20px, 3vw, 32px); }
+.dashboard-scene .guide-sparkline { height: clamp(85px, 11vw, 134px); }
+/* Gallery photo categories. */
+.dashboard-scene .gallery-menu {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  width: 100%;
+  list-style: none;
+  gap: clamp(8px, 2vw, 26px);
+  padding: 6px 0;
+  margin: 0;
+}
+.dashboard .gallery-menu li { min-width: 0; }
+.dashboard .workbench-sidebar .gallery-menu button {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  width: 100%;
+  height: 100%;
+  padding: 7px;
+  text-align: center;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: 15px;
+  box-shadow: none;
+}
+.gallery-menu img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  height: auto;
+  object-fit: cover;
+  border-radius: 10px;
+  background: var(--line);
+}
+.dashboard .workbench-sidebar .gallery-menu button:is(:hover, [aria-current="page"]) {
+  color: var(--heading);
+  background: var(--brand-wash);
+}
+.gallery-menu [aria-current="page"] span {
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+@media (max-width: 700px) {
+  .dashboard-scene .gallery-menu { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

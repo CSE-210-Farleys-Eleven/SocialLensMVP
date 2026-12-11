@@ -1,12 +1,26 @@
 // Add major product changes here, newest week first. Keep status aligned with GitHub.
 export const milestoneWeeks = [
   {
+    date: '2026-12-07', label: 'Week of December 7, 2026', title: 'One clear way to explore your reports',
+    entries: [
+      { pr: 30, status: 'Merged', title: 'Connect the app to signed-in accounts',
+        change: 'The app now connects account sign-in, registry discovery, public record reads, normalization and analytics to the report workspace.',
+        evidence: 'The integration includes a browser-test entry with simulated identity and network responses for repeatable end-to-end checks.' },
+      { pr: 29, status: 'Merged', title: 'Discover apps and collections on the signed-in account',
+        change: 'The registry identifies collections and prepares reads for supported apps on accounts the user has signed into.',
+        evidence: 'The revised registry implementation landed in PR #29, following the earlier proposal in #21.' },
+      { pr: 27, status: 'Follow-up', title: 'Gallery navigation for all six destinations',
+        change: 'Gallery is now the single report design. Six square photographs identify Explore and the five reports. Explore gives the account-history chart its own space, and the photo menu stays available across reports.',
+        evidence: 'Chrome exercised complete, partial and empty reads, navigation, account switching and refresh. Related-report links were removed, Activity data is paginated, and excluded metrics are grouped under Accounts.' },
+    ],
+  },
+  {
     date: '2026-11-30', label: 'Week of November 30, 2026', title: 'A dashboard you can try',
     entries: [
-      { pr: 27, status: 'In review', title: 'A Brighter Perspective comes to the browser',
+      { pr: 27, status: 'Merged', title: 'A Brighter Perspective comes to the browser',
         change: 'The React renderer adds a cloud-backed landing page and five dashboard views. Each view highlights one result and places coverage or sample size close to the number.',
         evidence: 'Chrome checks cover four fictional scenarios, cancellation and retry, account switching, narrow layouts and reduced motion. Real Bluesky sign-in remains pending.' },
-      { pr: 26, status: 'In review', title: 'Tighten the adapter’s network boundary',
+      { pr: 26, status: 'Merged', title: 'Tighten the adapter’s network boundary',
         change: 'The adapter change rejects private hostnames written with a trailing dot.',
         evidence: 'Review the PR for its tests and merge status.' },
     ],
@@ -14,16 +28,16 @@ export const milestoneWeeks = [
   {
     date: '2026-11-23', label: 'Week of November 23, 2026', title: 'From public records to a report',
     entries: [
-      { pr: 23, status: 'In review', title: 'Sign in and switch between verified accounts',
+      { pr: 23, status: 'Merged', title: 'Sign in and switch between verified accounts',
         change: 'The OAuth module obtains the account identity from the verified session and exposes account switching and sign-out to the rest of the app.',
         evidence: 'The author reports 48 new auth tests and a clean dependency audit. Live sign-in, refresh and sign-out were still pending in the PR.' },
-      { pr: 22, status: 'Draft', title: 'Define how the dashboard explains results',
+      { pr: 22, status: 'Merged', title: 'Define how the dashboard explains results',
         change: 'The UI core separates account facts, screen wording and workspace state from React. It handles reads, cancellation, account switches and fictional scenarios.',
         evidence: 'The core handoff was verified with 387 tests. The browser renderer is reviewed separately in PR #27.' },
-      { pr: 21, status: 'In review', title: 'Decide which accounts and apps to read',
+      { pr: 21, status: 'Superseded', title: 'Decide which accounts and apps to read',
         change: 'The registry maps accounts and supported collections into requests for the data adapters.',
         evidence: 'The PR includes fixture-based checks. Reconcile account ownership and request wiring with the OAuth module before live integration.' },
-      { pr: 20, status: 'In review', title: 'Calculate posting activity and engagement',
+      { pr: 20, status: 'Merged', title: 'Calculate posting activity and engagement',
         change: 'Analytics groups posts by UTC day and exposes interaction totals and measured sample sizes for likes, replies, reposts and quotes.',
         evidence: 'The author checked its handoff with normalization using complete, capped, empty and outage fixtures.' },
       { pr: 19, status: 'Merged', title: 'Join each post to its public interaction counts',
