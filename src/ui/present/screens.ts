@@ -65,6 +65,7 @@ const DEMO_LABELS: Record<string, string> = {
   partial: 'A partly read account',
   empty: 'An empty account',
   'two-accounts': 'Two accounts',
+  investigation: 'Investigate Harbor Signal',
 };
 
 export function presentStart(input: StartInput): StartViewModel {

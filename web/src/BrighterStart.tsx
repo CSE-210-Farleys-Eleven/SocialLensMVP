@@ -2,8 +2,9 @@ import { useState } from 'react';
 import reportPreview from './sample-report.png';
 import type { StartViewModel } from '../../src/ui';
 
-export function BrighterStart({ model, onDemo, onSignIn }: {
+export function BrighterStart({ model, signInPending, onDemo, onSignIn }: {
   model: StartViewModel;
+  signInPending: boolean;
   onDemo: (id: string) => void;
   onSignIn: (handle: string) => void;
 }) {
@@ -23,7 +24,7 @@ export function BrighterStart({ model, onDemo, onSignIn }: {
         <div className="brighter-form">
           <input id="brighter-handle" name="handle" placeholder="you.bsky.social" autoComplete="username"
             autoCapitalize="none" spellCheck={false} required disabled={model.signIn.disabled} />
-          <button disabled={model.signIn.disabled}>Continue with Bluesky <span aria-hidden="true">→</span></button>
+          <button disabled={model.signIn.disabled}>{signInPending ? model.signIn.buttonLabel : 'Continue with Bluesky'} <span aria-hidden="true">→</span></button>
         </div>
         <p id="signin-note">{model.signIn.unavailableText ?? model.signIn.disclosure}</p>
         {model.signIn.problemText && <p role="status">{model.signIn.problemText}</p>}

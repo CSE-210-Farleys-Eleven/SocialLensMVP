@@ -103,7 +103,7 @@ function accountView(read: ReadModel): AccountsAccountView {
           name: collectionWords(c.nsid).name,
           code: c.nsid,
           statusText: c.count.status === 'complete' && c.count.value !== null ? 'Complete' : words.statusText,
-          valueText: words.valueText,
+          valueText: c.count.reason === 'not-read' ? '—' : words.valueText,
           reasonText: words.reasonText,
         };
       }),
@@ -141,4 +141,3 @@ function whereWords(where: string | null): string | null {
   if (where in WHERE_WORDS) return WHERE_WORDS[where]!;
   return NSID.test(where) ? collectionWords(where).name : null;
 }
-

@@ -25,12 +25,13 @@ function expectHonestCount(c: Count, where: string): void {
 }
 
 describe('sample reads (demo ReadModels)', () => {
-  it('cover complete, partial, empty and two accounts', () => {
+  it('cover all five demo scenarios', () => {
     expect(SAMPLE_READS.map((s) => [s.id, s.reads.length])).toEqual([
       ['complete', 1],
       ['partial', 1],
       ['empty', 1],
       ['two-accounts', 2],
+      ['investigation', 1],
     ]);
   });
 
@@ -106,6 +107,15 @@ describe('sample reads (demo ReadModels)', () => {
     expect(read!.collections.every((c) => c.count.status === 'complete' && c.count.value === 0)).toBe(true);
     expect(read!.posting!.posts).toEqual({ value: 0, status: 'complete', reason: null });
     expect(read!.engagement!.postsRead).toBe(0);
+  });
+
+  it('has a recent activity spike and distinct gaps worth investigating', () => {
+    const [read] = byId('investigation').reads;
+    expect(read!.posting!.byUtcDay.at(-1)?.date).toBe('2026-12-09');
+    expect(read!.posting!.byUtcDay.find(day => day.date === '2026-11-27')?.posts).toBe(48);
+    expect(read!.subject.pastHandles).toHaveLength(3);
+    expect(read!.collections.filter(collection => collection.count.reason === 'not-read')).toHaveLength(2);
+    expect(read!.engagement!.metrics.likes.measuredPosts).toBeGreaterThan(read!.engagement!.metrics.quotes.measuredPosts);
   });
 
   it('two accounts are different accounts read at different times', () => {
