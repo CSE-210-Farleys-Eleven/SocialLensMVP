@@ -35,9 +35,17 @@ function App() {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const content = useRef<HTMLElement>(null);
   const read = activeRead(state);
+  const readStatus = read?.status;
   const did = state.activeDid;
   useEffect(() => { window.scrollTo(0, 0); }, [state.page, state.mode, state.activeDid, guided]);
   useEffect(() => { content.current?.focus({ preventScroll: true }); }, [state.page, state.mode, guided]);
+  useEffect(() => {
+    // A read can remove the focused button. Keep focus on any control that survived.
+    const focused = document.activeElement;
+    if (readStatus && (focused === document.body || focused === content.current)) {
+      content.current?.querySelector('h1')?.focus({ preventScroll: true });
+    }
+  }, [readStatus]);
 
   const start = presentStart({
     session: { status: state.session.status, problems: state.session.problems },
@@ -94,9 +102,9 @@ function App() {
         </div>
 
     <main id="report" ref={content} tabIndex={-1}>
-      {loading && <div className="state-panel"><h1>{loading.title}</h1><p role="status">{loading.stepText} {loading.progressText}</p>
+      {loading && <div className="state-panel"><h1 tabIndex={-1}>{loading.title}</h1><p role="status">{loading.stepText} {loading.progressText}</p>
         <p>{loading.note}</p><button onClick={() => actions.cancel(did)}>{loading.cancelLabel}</button></div>}
-      {ended && <div className="state-panel"><h1>{ended.title}</h1><p role="status">{ended.text} {ended.problemText}</p>
+      {ended && <div className="state-panel"><h1 tabIndex={-1}>{ended.title}</h1><p role="status">{ended.text} {ended.problemText}</p>
         <button onClick={() => actions.readAgain(did)}>{ended.retryLabel}</button></div>}
       {read?.status === 'done' && (guided
         ? <AccountGuide model={read.model} choose={navigate} />

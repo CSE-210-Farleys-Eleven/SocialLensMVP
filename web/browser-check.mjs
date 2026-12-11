@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { mkdir } from 'node:fs/promises';
-import { chromium } from '@playwright/test';
+import { chromium, expect } from '@playwright/test';
 
 const browser = await chromium.launch({ channel: 'chrome' });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
@@ -144,12 +144,15 @@ try {
   const accountReadHeader = page.locator('.account-read-header');
   assert.ok(await accountReadHeader.getByRole('heading', { name: 'complete.fixture.test', exact: true }).isVisible());
   assert.match(await accountReadHeader.locator('code').innerText(), /^did:plc:fixture/);
-  await accountReadHeader.getByRole('button', { name: 'Read again', exact: true }).click();
-  await page.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
+  const readingHeading = page.getByRole('heading', { level: 1, name: 'Reading your public data', exact: true });
+  await accountReadHeader.getByRole('button', { name: 'Read again', exact: true }).press('Enter');
+  await expect(readingHeading).toBeFocused();
   await ready('complete.fixture.test');
+  await expect(heading).toBeFocused();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const workspaceScenario = page.getByRole('combobox', { name: 'Demo scenario', exact: true });
-  await workspaceScenario.press('ArrowDown');
+  await workspaceScenario.focus();
+  await workspaceScenario.selectOption('partial');
   assert.equal(await workspaceScenario.inputValue(), 'partial');
   assert.ok(await workspaceScenario.evaluate(select => select === document.activeElement));
   assert.equal(await page.getByRole('main').getByRole('heading', { name: 'complete.fixture.test', exact: true }).count(), 0);
@@ -166,10 +169,12 @@ try {
   await page.locator('.masthead button').click();
   await page.getByText('Choose a demo scenario', { exact: true }).click();
   await click('A partly read account');
-  await click('Cancel');
-  assert.equal(await heading.textContent(), 'Read cancelled');
-  await click('Read again');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Read cancelled', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'Read again', exact: true }).press('Enter');
+  await expect(readingHeading).toBeFocused();
   await ready('partial.fixture.test');
+  await expect(heading).toBeFocused();
   await chooseReport('Activity');
   await page.getByRole('heading', { name: 'Activity', level: 1, exact: true }).waitFor();
   await click('Explore');

@@ -30,7 +30,7 @@ export function AccountGuide({ model, choose }: { model: ReadModel; choose: (pag
   const peak = Math.max(1, ...points.map(point => point.value ?? 0));
   return <section className="account-guide" aria-labelledby="guide-title">
     <header className="page-heading">
-      <h1 id="guide-title">Explore your account</h1>
+      <h1 id="guide-title" tabIndex={-1}>Explore your account</h1>
       <h2 className="guide-account">{overview?.heading ?? model.did}</h2>
       <div className="guide-read"><span>{overview?.readAtText}</span></div>
     </header>

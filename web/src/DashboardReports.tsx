@@ -143,7 +143,7 @@ export function Page({ state, model, actions }: { state: WorkspaceState; model: 
 }
 
 function PageHeading({ page }: { page: { title: string; intro: string } }) {
-  return <header className="page-heading"><h1>{page.title}</h1><p>{page.intro}</p></header>;
+  return <header className="page-heading"><h1 tabIndex={-1}>{page.title}</h1><p>{page.intro}</p></header>;
 }
 
 function AccountHeading({ heading, time }: { heading: string; time: string }) {
