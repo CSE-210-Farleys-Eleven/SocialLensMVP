@@ -16,8 +16,8 @@
     "test:app": "npm --prefix web run build && npm --prefix web run build:e2e && playwright test -c playwright.app.config.ts"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
-    "@types/node": "^22.20.7",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "^4.1.12",
     "esbuild": "^0.28.2",
     "tsx": "^4.19.0",
